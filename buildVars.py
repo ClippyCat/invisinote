@@ -56,7 +56,7 @@ Encoding:
 - NVDA+ALT+E: switch to the next note encoding
 - NVDA+ALT+SHIFT+E: switch to the previous note encoding
 
-Settings live in NVDA's Settings dialog (NVDA+CTRL+S) under the Invisinote category. An Open Invisinote settings command that jumps straight to that category is available in NVDA's Input Gestures dialog, under the invisinote category, if you would like to assign a shortcut of your own.
+Settings live in NVDA's Settings dialog under the Invisinote category. An Open Invisinote settings command that jumps straight to that category is available in NVDA's Input Gestures dialog, under the invisinote category, if you would like to assign a shortcut of your own.
 """),
 	# version
 	"addon_version": "1.7",
