@@ -340,6 +340,18 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		subprocess.Popen(f'explorer "{self.notesPath}"', shell=True)
 		ui.message(_("Opened path"))
 
+	@script(description=_("Open current note"))
+	def script_open_note(self, gesture):
+		if not self.notes:
+			ui.message(_("No note to open"))
+			return
+		try:
+			os.startfile(self.notes[self.currentNoteIndex])
+		except OSError:
+			log.exception("invisinote: could not open note")
+			ui.message(_("Could not open note"))
+		# On success stay silent: the opened app announces its own window title.
+
 	@script(description=_("Open Invisinote settings"))
 	def script_open_settings(self, gesture):
 		# Opens NVDA's Settings dialog focused on our own category.
@@ -664,6 +676,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
 	__gestures = {
 		"kb:NVDA+ALT+P": "open_path",
+		"kb:NVDA+ALT+F": "open_note",
 		"kb:NVDA+ALT+E": "cycle_encoding",
 		"kb:NVDA+ALT+SHIFT+E": "cycle_encoding_back",
 		"kb:NVDA+ALT+[": "previous_folder",
