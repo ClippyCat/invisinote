@@ -57,6 +57,7 @@ files you have added or changed since.
 
 * NVDA+ALT+E: switch to the next note encoding
 * NVDA+ALT+SHIFT+E: switch to the previous note encoding
+* NVDA+ALT+B: switch between speech and braille output and braille-only output
 
 Moving to another note resets the line, word and character position. Moving
 between lines resets the word and character position. Any movement that is not a
@@ -72,6 +73,11 @@ category, if you would like to assign a shortcut of your own.
 * **Folders** — the folders Invisinote reads notes from. Move between them with
   NVDA+ALT+\[ and NVDA+ALT+].
 * **File types** — the extensions treated as notes, for example `txt` or `md`.
+* **Braille only** — show everything Invisinote says on your braille display only,
+  never spoken, so note content stays out of screen shares and recordings. Messages
+  stay on the display until your next action. Also toggled with NVDA+ALT+B.
+  In braille-only mode, the rendered note view (NVDA+ALT+SPACE) and the title of an app
+  opened with NVDA+ALT+F are still spoken by NVDA.
 * **Cycle encodings** — the encodings NVDA+ALT+E and NVDA+ALT+SHIFT+E step
   through. Uncheck the ones you never use so cycling stays short. If the active
   encoding is unchecked, Invisinote falls back to the first one still enabled.

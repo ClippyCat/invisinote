@@ -56,6 +56,7 @@ Copying:
 Encoding:
 - NVDA+ALT+E: switch to the next note encoding
 - NVDA+ALT+SHIFT+E: switch to the previous note encoding
+- NVDA+ALT+B: switch between speech and braille output and braille-only output
 
 Settings live in NVDA's Settings dialog under the Invisinote category. An Open Invisinote settings command that jumps straight to that category is available in NVDA's Input Gestures dialog, under the invisinote category, if you would like to assign a shortcut of your own.
 """),

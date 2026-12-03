@@ -14,10 +14,11 @@ import characterProcessing
 import languageHandler
 import scriptHandler
 import addonHandler
+import braille
 from scriptHandler import script
 from logHandler import log
 
-from . import _launch, _window
+from . import _braille, _launch, _window
 
 # Bind `_` (and the other gettext builtins) to this add-on's own catalog.
 # Without this, `_` resolves to NVDA's core catalog, which does not contain our
@@ -94,6 +95,8 @@ class InvisinoteSettingsPanel(settingsDialogs.SettingsPanel):
 		labels = [e[0] for e in encodings]
 		self._encoding_codecs = [e[1] for e in encodings]
 		cycle_helper = guiHelper.BoxSizerHelper(self, sizer=settingsSizer)
+		self._braille_only_cb = cycle_helper.addItem(wx.CheckBox(self, label=_("Braille only")))
+		self._braille_only_cb.SetValue(plugin.brailleOnly if plugin else False)
 		self._cycle_list = cycle_helper.addLabeledControl(
 			_("Cycle encodings"), nvdaControls.CustomCheckListBox, choices=labels
 		)
@@ -158,7 +161,9 @@ class InvisinoteSettingsPanel(settingsDialogs.SettingsPanel):
 	def onSave(self):
 		if self.plugin:
 			checked = [self._encoding_codecs[i] for i in self._cycle_list.GetCheckedItems()]
-			self.plugin.apply_settings(self._paths, self._file_types, checked)
+			self.plugin.apply_settings(
+				self._paths, self._file_types, checked, self._braille_only_cb.GetValue()
+			)
 
 
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
@@ -197,6 +202,17 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self.cycleEncodingsFile = os.path.join(self.configFolder, "cycle_encodings.txt")
 		self._load_cycle_encodings()
 		self._clamp_active_encoding()
+		self.brailleOnly = False
+		self.brailleOnlyFile = os.path.join(self.configFolder, "braille_only.txt")
+		self._load_braille_only()
+		self._heldRegion = None
+		self._uninstallHold = None
+		try:
+			self._uninstallHold = _braille.install_hold(
+				braille.handler, lambda: _braille.region_is_current(braille.handler, self._heldRegion)
+			)
+		except Exception:
+			log.exception("invisinote: could not install braille message hold")
 		InvisinoteSettingsPanel.plugin = self
 		settingsDialogs.NVDASettingsDialog.categoryClasses.append(InvisinoteSettingsPanel)
 
@@ -250,6 +266,23 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def _persist_cycle_encodings(self):
 		with open(self.cycleEncodingsFile, "w", encoding="utf-8") as f:
 			f.write("\n".join(self.cycleEncodings) + "\n")
+
+	def _load_braille_only(self):
+		if os.path.exists(self.brailleOnlyFile):
+			with open(self.brailleOnlyFile, "r", encoding="utf-8") as f:
+				self.brailleOnly = f.read().strip() == "1"
+
+	def _persist_braille_only(self):
+		with open(self.brailleOnlyFile, "w", encoding="utf-8") as f:
+			f.write(("1" if self.brailleOnly else "0") + "\n")
+
+	def _report(self, text):
+		# Braille-only keeps note content out of screen shares and recordings: show it in braille,
+		# held until the next action, and never speak it.
+		if self.brailleOnly:
+			self._heldRegion = _braille.show_held(braille.handler, text, braille.TextRegion)
+		else:
+			ui.message(text)
 
 	def _read_note_file(self, path):
 		try:
@@ -338,12 +371,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	@script(description=_("Open the path"))
 	def script_open_path(self, gesture):
 		subprocess.Popen(f'explorer "{self.notesPath}"', shell=True)
-		ui.message(_("Opened path"))
+		self._report(_("Opened path"))
 
 	@script(description=_("Open current note"))
 	def script_open_note(self, gesture):
 		if not self.notes:
-			ui.message(_("No note to open"))
+			self._report(_("No note to open"))
 			return
 		path = self.notes[self.currentNoteIndex]
 		try:
@@ -351,7 +384,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		except OSError:
 			# debugWarning, not exception: a missing note is expected and must not play the error tone.
 			log.debugWarning(f"invisinote: could not open note {path!r}", exc_info=True)
-			ui.message(_("Could not open note"))
+			self._report(_("Could not open note"))
 		# On success stay silent: the opened app announces its own window title.
 
 	@script(description=_("Open Invisinote settings"))
@@ -364,7 +397,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			InvisinoteSettingsPanel,
 		)
 
-	def apply_settings(self, paths, file_types, cycle_encodings):
+	def apply_settings(self, paths, file_types, cycle_encodings, braille_only):
+		self.brailleOnly = bool(braille_only)
+		self._persist_braille_only()
 		self.paths = list(paths) or [os.path.join(self.configFolder, "notes")]
 		self.currentPathIndex = min(self.currentPathIndex, len(self.paths) - 1)
 		self.notesPath = self.paths[self.currentPathIndex]
@@ -388,6 +423,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		except (ValueError, AttributeError):
 			pass
 		InvisinoteSettingsPanel.plugin = None
+		if self._uninstallHold:
+			self._uninstallHold()
+			self._uninstallHold = None
 		super().terminate()
 
 	@script(description=_("Move to previous folder"))
@@ -396,10 +434,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			self.currentPathIndex -= 1
 			self.notesPath = self.paths[self.currentPathIndex]
 			folder = os.path.basename(self.notesPath.rstrip("/\\")) or self.notesPath
-			ui.message(folder + " " + self._load_notes())
+			self._report(folder + " " + self._load_notes())
 		else:
 			folder = os.path.basename(self.notesPath.rstrip("/\\")) or self.notesPath
-			ui.message(_("No previous folder, {}").format(folder))
+			self._report(_("No previous folder, {}").format(folder))
 
 	@script(description=_("Move to next folder"))
 	def script_next_folder(self, gesture):
@@ -407,10 +445,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			self.currentPathIndex += 1
 			self.notesPath = self.paths[self.currentPathIndex]
 			folder = os.path.basename(self.notesPath.rstrip("/\\")) or self.notesPath
-			ui.message(folder + " " + self._load_notes())
+			self._report(folder + " " + self._load_notes())
 		else:
 			folder = os.path.basename(self.notesPath.rstrip("/\\")) or self.notesPath
-			ui.message(_("No next folder, {}").format(folder))
+			self._report(_("No next folder, {}").format(folder))
 
 	def _render_markdown(self, text):
 		try:
@@ -459,11 +497,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def script_render_markdown(self, gesture):
 		content = self._get_current_note_content()
 		if not content:
-			ui.message(_("Empty note"))
+			self._report(_("Empty note"))
 			return
 		html = self._render_markdown(content)
 		if html is None:
-			ui.message(_("Markdown rendering unavailable"))
+			self._report(_("Markdown rendering unavailable"))
 			return
 		title = os.path.basename(self.notes[self.currentNoteIndex])
 		# Snapshot windows, then arm a timer that finds the about-to-open
@@ -489,63 +527,65 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	@script(description=_("Read current note"))
 	def script_read_note(self, gesture):
 		content = self._get_current_note_content()
-		ui.message(content if content else _("Empty note"))
+		self._report(content if content else _("Empty note"))
 
 	@script(description=_("Copy note"))
 	def script_copy_note(self, gesture):
 		content = self._get_current_note_content()
 		if content:
 			api.copyToClip(content)
-			ui.message(_("Note copied"))
+			self._report(_("Note copied"))
 		else:
-			ui.message(_("Empty note"))
+			self._report(_("Empty note"))
 
 	@script(description=_("Load all notes"))
 	def script_load_notes(self, gesture):
-		ui.message(self._load_notes())
+		self._report(self._load_notes())
 
 	@script(description=_("Move to next note"))
 	def script_next_note(self, gesture):
 		if self.notes and self.currentNoteIndex < len(self.notes) - 1:
 			self.currentNoteIndex += 1
 			self._load_current_note_lines()
-			ui.message(os.path.basename(self.notes[self.currentNoteIndex]))
+			self._report(os.path.basename(self.notes[self.currentNoteIndex]))
 		elif self.notes:
-			ui.message(_("No next note, {}").format(os.path.basename(self.notes[self.currentNoteIndex])))
+			self._report(_("No next note, {}").format(os.path.basename(self.notes[self.currentNoteIndex])))
 		else:
-			ui.message(_("No next note"))
+			self._report(_("No next note"))
 
 	@script(description=_("Move to previous note"))
 	def script_previous_note(self, gesture):
 		if self.notes and self.currentNoteIndex > 0:
 			self.currentNoteIndex -= 1
 			self._load_current_note_lines()
-			ui.message(os.path.basename(self.notes[self.currentNoteIndex]))
+			self._report(os.path.basename(self.notes[self.currentNoteIndex]))
 		elif self.notes:
-			ui.message(_("No previous note, {}").format(os.path.basename(self.notes[self.currentNoteIndex])))
+			self._report(
+				_("No previous note, {}").format(os.path.basename(self.notes[self.currentNoteIndex]))
+			)
 		else:
-			ui.message(_("No previous note"))
+			self._report(_("No previous note"))
 
 	@script(description=_("Move to next line"))
 	def script_next_line(self, gesture):
 		if self.currentNoteLines and self.currentLineIndex < len(self.currentNoteLines) - 1:
 			self._set_current_line(self.currentLineIndex + 1)
-		ui.message(self._current_line())
+		self._report(self._current_line())
 
 	@script(description=_("Move to previous line"))
 	def script_previous_line(self, gesture):
 		if self.currentNoteLines and self.currentLineIndex > 0:
 			self._set_current_line(self.currentLineIndex - 1)
-		ui.message(self._current_line())
+		self._report(self._current_line())
 
 	@script(description=_("Copy current line"))
 	def script_copy_line(self, gesture):
 		line = self._current_line()
 		if line:
 			api.copyToClip(line)
-			ui.message(_("Line copied"))
+			self._report(_("Line copied"))
 		else:
-			ui.message(_("No line to copy"))
+			self._report(_("No line to copy"))
 
 	@script(description=_("Move to next character"))
 	def script_next_character(self, gesture):
@@ -557,7 +597,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self._update_word_index_from_char()
 		if line:
 			char = line[self.currentCharIndex]
-			ui.message(characterProcessing.processSpeechSymbol(languageHandler.getLanguage(), char))
+			self._report(characterProcessing.processSpeechSymbol(languageHandler.getLanguage(), char))
 
 	@script(description=_("Move to previous character"))
 	def script_previous_character(self, gesture):
@@ -568,7 +608,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self._update_word_index_from_char()
 		if line:
 			char = line[self.currentCharIndex]
-			ui.message(characterProcessing.processSpeechSymbol(languageHandler.getLanguage(), char))
+			self._report(characterProcessing.processSpeechSymbol(languageHandler.getLanguage(), char))
 
 	@script(description=_("Move to start of line"))
 	def script_start_of_line(self, gesture):
@@ -577,7 +617,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self._update_word_index_from_char()
 		if line:
 			char = line[self.currentCharIndex]
-			ui.message(characterProcessing.processSpeechSymbol(languageHandler.getLanguage(), char))
+			self._report(characterProcessing.processSpeechSymbol(languageHandler.getLanguage(), char))
 
 	@script(description=_("Move to end of line"))
 	def script_end_of_line(self, gesture):
@@ -586,7 +626,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self._update_word_index_from_char()
 		if line:
 			char = line[self.currentCharIndex]
-			ui.message(characterProcessing.processSpeechSymbol(languageHandler.getLanguage(), char))
+			self._report(characterProcessing.processSpeechSymbol(languageHandler.getLanguage(), char))
 
 	@script(description=_("Move to next word"))
 	def script_next_word(self, gesture):
@@ -597,7 +637,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		if next_idx is not None:
 			self.currentWordIndex = next_idx
 		self.currentCharIndex = words[self.currentWordIndex][1]
-		ui.message(words[self.currentWordIndex][0])
+		self._report(words[self.currentWordIndex][0])
 
 	@script(description=_("Move to previous word"))
 	def script_previous_word(self, gesture):
@@ -610,12 +650,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		if prev_idx is not None:
 			self.currentWordIndex = prev_idx
 		self.currentCharIndex = words[self.currentWordIndex][1]
-		ui.message(words[self.currentWordIndex][0])
+		self._report(words[self.currentWordIndex][0])
 
 	@script(description=_("Set selection start"))
 	def script_set_selection_start(self, gesture):
 		if not self.currentNoteLines:
-			ui.message(_("No notes"))
+			self._report(_("No notes"))
 			return
 		self.selectionStart = (self.currentLineIndex, self.currentCharIndex)
 		line = self._current_line()
@@ -625,12 +665,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			)
 		else:
 			char = _("blank")
-		ui.message(_("selection start: ") + char)
+		self._report(_("selection start: ") + char)
 
 	@script(description=_("Set selection end, twice to copy"))
 	def script_set_selection_end(self, gesture):
 		if not self.currentNoteLines:
-			ui.message(_("No notes"))
+			self._report(_("No notes"))
 			return
 		if scriptHandler.getLastScriptRepeatCount() == 0:
 			self.selectionEnd = (self.currentLineIndex, self.currentCharIndex)
@@ -641,20 +681,20 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 				)
 			else:
 				char = _("blank")
-			ui.message(_("selection end: ") + char)
+			self._report(_("selection end: ") + char)
 		else:
 			text = self._selection_text()
 			if text is None:
-				ui.message(_("no selection"))
+				self._report(_("no selection"))
 			else:
 				api.copyToClip(text)
-				ui.message(_("selection copied"))
+				self._report(_("selection copied"))
 
 	@script(description=_("Clear selection markers"))
 	def script_clear_markers(self, gesture):
 		self.selectionStart = None
 		self.selectionEnd = None
-		ui.message(_("selection cleared"))
+		self._report(_("selection cleared"))
 
 	def _cycle_encoding(self, step):
 		cycle = self.cycleEncodings or ["utf-8"]
@@ -666,7 +706,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self._persist_encoding()
 		if self.notes:
 			self._load_current_note_lines()
-		ui.message(_encoding_label(self.encoding))
+		self._report(_encoding_label(self.encoding))
 
 	@script(description=_("Cycle note encoding"))
 	def script_cycle_encoding(self, gesture):
@@ -676,11 +716,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def script_cycle_encoding_back(self, gesture):
 		self._cycle_encoding(-1)
 
+	@script(description=_("Toggle braille only"))
+	def script_toggle_braille_only(self, gesture):
+		self.brailleOnly = not self.brailleOnly
+		self._persist_braille_only()
+		# Report after flipping: "Braille only" goes to braille alone; "Speech and braille" is spoken.
+		self._report(_("Braille only") if self.brailleOnly else _("Speech and braille"))
+
 	__gestures = {
 		"kb:NVDA+ALT+P": "open_path",
 		"kb:NVDA+ALT+F": "open_note",
 		"kb:NVDA+ALT+E": "cycle_encoding",
 		"kb:NVDA+ALT+SHIFT+E": "cycle_encoding_back",
+		"kb:NVDA+ALT+B": "toggle_braille_only",
 		"kb:NVDA+ALT+[": "previous_folder",
 		"kb:NVDA+ALT+]": "next_folder",
 		"kb:NVDA+ALT+N": "load_notes",
