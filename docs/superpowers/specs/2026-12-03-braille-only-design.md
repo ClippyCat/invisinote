@@ -35,11 +35,18 @@ one-shot config override would still time out after panning. Instead:
   region **is** Invisinote's remembered region, stop any timer and return; otherwise call
   the original. Ownership by identity means NVDA's own messages keep normal timeouts.
 - The wrapper is installed in `GlobalPlugin.__init__` and removed in `terminate`.
-- Normal dismissal still works: a key press / focus change replaces the buffer.
+- Normal dismissal still works: a key press / focus change replaces the buffer. The shown
+  message records `handler._keyCountForLastMessage = keyboardHandler.keyCounter` like
+  `message()` does; without it NVDA dismisses the held text on any app update (review fix).
+- Empty text (blank note line) is shown as an empty line, like `message("")` (review fix).
+- NVDA+CTRL+R re-creates `braille.handler` without reloading plugins, so `MessageHold`
+  re-installs the wrapper on whichever handler a message is shown on (review fix).
+- "Display speech" braille mode (NVDA 2024.2+, `braille.mode == "speechOutput"`): NVDA draws
+  `mainBuffer`, so the text goes there instead of the message buffer, no hold (review fix).
 
 ## Not covered (documented in readme)
 NVDA+ALT+Space's rendered view is read by NVDA itself; NVDA+ALT+F's opened app title is
-spoken by NVDA. If braille is in "speech output" mode, the display shows speech as usual.
+spoken by NVDA.
 
 ## Docs / translation
 Gesture + limitation in `readme.md`, `addon/doc/zh_TW/readme.md`, `buildVars.py`

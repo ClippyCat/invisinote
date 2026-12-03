@@ -84,9 +84,33 @@ class ShowHeldTests(unittest.TestCase):
 	def test_show_held_noop_without_handler_or_text(self):
 		self.assertIsNone(_braille.show_held(None, "x", FakeRegion))
 		h = FakeHandler()
-		self.assertIsNone(_braille.show_held(h, "", FakeRegion))
+		self.assertIsNone(_braille.show_held(h, None, FakeRegion))
 		self.assertIs(h.buffer, h.mainBuffer)
 		self.assertEqual(h.messageBuffer.regions, [])
+
+	def test_show_held_shows_empty_text(self):
+		# A blank note line must replace the previous line, like ui.message("") does.
+		h = FakeHandler()
+		_braille.show_held(h, "previous", FakeRegion)
+		region = _braille.show_held(h, "", FakeRegion)
+		self.assertEqual(h.messageBuffer.regions, [region])
+		self.assertEqual(region.text, "")
+
+	def test_show_held_records_key_count(self):
+		# NVDA dismisses a message on the next update once keyCounter exceeds this value.
+		h = FakeHandler()
+		h._keyCountForLastMessage = 3
+		_braille.show_held(h, "hello", FakeRegion, key_count=42)
+		self.assertEqual(h._keyCountForLastMessage, 42)
+
+	def test_speech_output_mode_writes_main_buffer(self):
+		# In "Display speech" braille mode NVDA draws mainBuffer; a message buffer would block it.
+		h = FakeHandler()
+		region = _braille.show_held(h, "hello", FakeRegion, speech_output=True)
+		self.assertEqual(h.mainBuffer.regions, [region])
+		self.assertIs(h.buffer, h.mainBuffer)
+		self.assertEqual(h.messageBuffer.regions, [])
+		self.assertFalse(_braille.region_is_current(h, region))
 
 
 class HoldWrapperTests(unittest.TestCase):
@@ -115,6 +139,34 @@ class HoldWrapperTests(unittest.TestCase):
 		self.assertNotIn("_resetMessageTimer", vars(h))
 		h._resetMessageTimer()
 		self.assertEqual(h.timer_resets, 1)
+
+
+class MessageHoldTests(unittest.TestCase):
+	def test_show_installs_hold_on_handler(self):
+		h = FakeHandler()
+		hold = _braille.MessageHold()
+		hold.show(h, "mine", FakeRegion)
+		self.assertTrue(hold.is_held())
+		h._resetMessageTimer()
+		self.assertEqual(h.timer_resets, 0)
+
+	def test_reinstalls_when_handler_replaced(self):
+		# NVDA+CTRL+R re-creates braille.handler without reloading plugins.
+		old, new = FakeHandler(), FakeHandler()
+		hold = _braille.MessageHold()
+		hold.show(old, "a", FakeRegion)
+		hold.show(new, "b", FakeRegion)
+		self.assertNotIn("_resetMessageTimer", vars(old))
+		new._resetMessageTimer()
+		self.assertEqual(new.timer_resets, 0)
+
+	def test_close_restores_handler(self):
+		h = FakeHandler()
+		hold = _braille.MessageHold()
+		hold.show(h, "a", FakeRegion)
+		hold.close()
+		self.assertNotIn("_resetMessageTimer", vars(h))
+		self.assertFalse(hold.is_held())
 
 
 class RegionIsCurrentTests(unittest.TestCase):

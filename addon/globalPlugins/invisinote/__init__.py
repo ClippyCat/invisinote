@@ -15,6 +15,8 @@ import languageHandler
 import scriptHandler
 import addonHandler
 import braille
+import config
+import keyboardHandler
 from scriptHandler import script
 from logHandler import log
 
@@ -53,6 +55,14 @@ def _encoding_label(codec):
 		if c == codec:
 			return label
 	return codec
+
+
+def _braille_speech_output_mode():
+	# NVDA 2024.2+ "Braille mode: Display speech" (config value "speechOutput"); absent in older NVDA.
+	try:
+		return config.conf["braille"]["mode"] == "speechOutput"
+	except Exception:
+		return False
 
 
 class InvisinoteSettingsPanel(settingsDialogs.SettingsPanel):
@@ -205,14 +215,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self.brailleOnly = False
 		self.brailleOnlyFile = os.path.join(self.configFolder, "braille_only.txt")
 		self._load_braille_only()
-		self._heldRegion = None
-		self._uninstallHold = None
-		try:
-			self._uninstallHold = _braille.install_hold(
-				braille.handler, lambda: _braille.region_is_current(braille.handler, self._heldRegion)
-			)
-		except Exception:
-			log.exception("invisinote: could not install braille message hold")
+		self._hold = _braille.MessageHold()
 		InvisinoteSettingsPanel.plugin = self
 		settingsDialogs.NVDASettingsDialog.categoryClasses.append(InvisinoteSettingsPanel)
 
@@ -280,7 +283,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		# Braille-only keeps note content out of screen shares and recordings: show it in braille,
 		# held until the next action, and never speak it.
 		if self.brailleOnly:
-			self._heldRegion = _braille.show_held(braille.handler, text, braille.TextRegion)
+			try:
+				self._hold.show(
+					braille.handler,
+					text,
+					braille.TextRegion,
+					key_count=keyboardHandler.keyCounter,
+					speech_output=_braille_speech_output_mode(),
+				)
+			except Exception:
+				log.exception("invisinote: could not show braille-only message")
 		else:
 			ui.message(text)
 
@@ -423,9 +435,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		except (ValueError, AttributeError):
 			pass
 		InvisinoteSettingsPanel.plugin = None
-		if self._uninstallHold:
-			self._uninstallHold()
-			self._uninstallHold = None
+		self._hold.close()
 		super().terminate()
 
 	@script(description=_("Move to previous folder"))

@@ -14,21 +14,37 @@ def _stop_message_timer(handler):
 		handler._messageCallLater = None
 
 
-def show_held(handler, text, region_cls):
-	"""Display ``text`` in the handler's message buffer with no timeout; return its region."""
-	if handler is None or not text:
+def show_held(handler, text, region_cls, key_count=None, speech_output=False):
+	"""Display ``text`` with no timeout and return its region (None if nothing was shown).
+
+	``key_count`` is NVDA's current ``keyboardHandler.keyCounter``: NVDA dismisses a message on
+	the next display update once the counter exceeds the value recorded for it, so it must be
+	recorded here as ``message()`` does. ``speech_output`` is True in NVDA's "Display speech"
+	braille mode, where NVDA draws ``mainBuffer``: a message buffer there would never be dismissed
+	and would block speech output, so the text goes into ``mainBuffer`` like spoken text does.
+	Empty text is shown (as an empty line), matching ``braille.handler.message("")``.
+	"""
+	if handler is None or text is None:
 		return None
+	region = region_cls(text)
+	region.update()
+	if speech_output:
+		handler.mainBuffer.regions = [region]
+		handler.mainBuffer.update()
+		if handler.buffer is handler.mainBuffer:
+			handler.update()
+		return region
 	buffer = handler.messageBuffer
 	if handler.buffer is buffer:
 		buffer.clear()
 	else:
 		handler.buffer = buffer
-	region = region_cls(text)
-	region.update()
 	buffer.regions.append(region)
 	buffer.update()
 	handler.update()
 	_stop_message_timer(handler)
+	if key_count is not None:
+		handler._keyCountForLastMessage = key_count
 	return region
 
 
@@ -61,3 +77,35 @@ def install_hold(handler, is_held):
 			del handler._resetMessageTimer
 
 	return uninstall
+
+
+class MessageHold:
+	"""Tracks Invisinote's held message and keeps the timer wrapper on the live handler.
+
+	NVDA+CTRL+R (revert configuration) re-creates ``braille.handler`` without reloading plugins,
+	so the wrapper is (re)installed on whichever handler a message is shown on.
+	"""
+
+	def __init__(self):
+		self._handler = None
+		self._uninstall = None
+		self.region = None
+
+	def is_held(self):
+		return region_is_current(self._handler, self.region)
+
+	def show(self, handler, text, region_cls, key_count=None, speech_output=False):
+		if handler is not self._handler:
+			self.close()
+			if handler is not None:
+				self._uninstall = install_hold(handler, self.is_held)
+				self._handler = handler
+		self.region = show_held(handler, text, region_cls, key_count, speech_output)
+		return self.region
+
+	def close(self):
+		if self._uninstall:
+			self._uninstall()
+		self._uninstall = None
+		self._handler = None
+		self.region = None
