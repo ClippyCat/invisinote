@@ -730,8 +730,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def script_toggle_braille_only(self, gesture):
 		self.brailleOnly = not self.brailleOnly
 		self._persist_braille_only()
-		# Report after flipping: "Braille only" goes to braille alone; "Speech and braille" is spoken.
-		self._report(_("Braille only") if self.brailleOnly else _("Speech and braille"))
+		# The mode name is not note content, so it is spoken in both directions.
+		ui.message(_("Braille only") if self.brailleOnly else _("Speech and braille"))
 
 	__gestures = {
 		"kb:NVDA+ALT+P": "open_path",

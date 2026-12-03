@@ -10,8 +10,8 @@ to speech. (A private second voice on USB-C earbuds is a separate, later feature
 - Toggle by gesture **NVDA+ALT+B** ("Toggle braille only") **and** a settings checkbox
   **"Braille only"**, placed after File types, before Cycle encodings. Both stay in sync;
   persisted in `braille_only.txt` in the config folder.
-- Toggle feedback: switching **to** braille only → "Braille only" shown in braille, not
-  spoken. Switching **back** → "Speech and braille" spoken and brailled (normal path).
+- Toggle feedback: "Braille only" / "Speech and braille" are both spoken and brailled
+  (normal NVDA message) — the mode name is not note content (user change after review).
 - In braille-only mode **all** Invisinote messages (incl. errors) go to braille only.
 - Messages stay on the display **until the next action** — ignore NVDA's message timeout
   and its "Show messages: Disabled" for Invisinote's own messages only. NVDA's
