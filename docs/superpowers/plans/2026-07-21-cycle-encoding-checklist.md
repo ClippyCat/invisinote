@@ -291,7 +291,7 @@ Follow the `nvda-testing-setup` memory: build/deploy (`scons -c && scons`, or th
 
 - [ ] **Step 5: Verify the checklist (screen reader)**
 
-- `NVDA+CTRL+S` → Invisinote → Tab to the last control.
+- NVDA menu (`NVDA+N`) → Preferences → Settings → Invisinote → Tab to the last control.
 - Confirm it is a checkable list labelled "Cycle encodings"; all six checked by default; announces e.g. "Cycle encodings, Big5 (Traditional Chinese), check box, checked, 3 of 6"; arrows move, Space toggles.
 
 - [ ] **Step 6: Verify the gesture cycles and applies**

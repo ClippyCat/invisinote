@@ -235,7 +235,7 @@ Follow the `nvda-testing-setup` memory: build/deploy (`scons -c && scons`, or th
 
 - [ ] **Step 2: Verify the control (screen reader)**
 
-- `NVDA+CTRL+S` → Invisinote category → Tab to the end.
+- NVDA menu (`NVDA+N`) → Preferences → Settings → Invisinote category → Tab to the end.
 - Confirm the last control announces *"Note encoding, combo box, UTF-8"* and arrowing moves through the six entries (UTF-8, UTF-8 with BOM, Big5 (Traditional Chinese), GB18030 (Simplified Chinese), Windows-1252, Latin-1).
 
 - [ ] **Step 3: Verify the Traditional-Chinese fix**
@@ -251,7 +251,7 @@ Follow the `nvda-testing-setup` memory: build/deploy (`scons -c && scons`, or th
 
 - [ ] **Step 5: Verify persistence**
 
-- Set an encoding, OK, fully restart NVDA, reopen `NVDA+CTRL+S` → Invisinote; confirm the combo shows the saved encoding (i.e. `encoding.txt` persisted).
+- Set an encoding, OK, fully restart NVDA, reopen NVDA menu (`NVDA+N`) → Preferences → Settings → Invisinote; confirm the combo shows the saved encoding (i.e. `encoding.txt` persisted).
 
 ---
 

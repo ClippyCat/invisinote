@@ -287,7 +287,7 @@ In the root `readme.md`, delete this bullet from the gesture list (currently lin
 Then, immediately after the closing bullet of the gesture list (after the `NVDA+ALT+BACKSPACE` line) and before the `[Update]` link, add a blank line and this sentence:
 
 ```markdown
-Settings are configured in NVDA's Settings dialog (NVDA+CTRL+S) under the Invisinote category.
+Settings are configured in NVDA's Settings dialog under the Invisinote category.
 ```
 
 - [ ] **Step 2: Commit the doc change**
@@ -303,14 +303,14 @@ Follow the `nvda-testing-setup` memory: build/deploy (`scons -c && scons`, or th
 
 - [ ] **Step 4: Manually verify the category (screen reader)**
 
-- Press `NVDA+CTRL+S` to open NVDA's Settings dialog.
+- Open NVDA's Settings dialog: NVDA menu (`NVDA+N`) → Preferences → Settings.
 - Move through the category list; confirm an **"Invisinote"** category is announced.
 - Tab into the panel; confirm tab order: Folders list → Add folder → Remove folder → File types list → Add type → Remove type, with the "Folders" and "File types" groups announced.
 
 - [ ] **Step 5: Manually verify save + live pickup**
 
 - Add a folder and a file type, press **OK**.
-- Reopen `NVDA+CTRL+S` → Invisinote; confirm the additions persisted.
+- Reopen NVDA menu (`NVDA+N`) → Preferences → Settings → Invisinote; confirm the additions persisted.
 - Use `NVDA+ALT+[` / `NVDA+ALT+]` and `NVDA+ALT+N` and confirm the new folder/types are reflected in navigation.
 
 - [ ] **Step 6: Manually verify removals**
@@ -322,7 +322,7 @@ Follow the `nvda-testing-setup` memory: build/deploy (`scons -c && scons`, or th
 - [ ] **Step 7: Manually verify no duplicate category on reload**
 
 - Press `NVDA+CTRL+F3` to reload plugins.
-- Open `NVDA+CTRL+S`; confirm the category list has **exactly one** Invisinote entry.
+- Open NVDA menu (`NVDA+N`) → Preferences → Settings; confirm the category list has **exactly one** Invisinote entry.
 
 ---
 

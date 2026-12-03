@@ -7,7 +7,7 @@
 
 Move Invisinote's configuration out of a standalone dialog and into NVDA's
 built-in Settings dialog as a category named **Invisinote** (reached via
-Preferences → Settings…, or `NVDA+CTRL+S`). Remove the standalone Preferences
+NVDA menu (`NVDA+N`) → Preferences → Settings…). Remove the standalone Preferences
 menu item and the `NVDA+ALT+SHIFT+P` shortcut.
 
 This supersedes the previous change
@@ -30,7 +30,7 @@ removed here.
 
 ## User-facing behaviour (accessibility)
 
-- **Arrival:** `NVDA+CTRL+S` (or Preferences → Settings…) opens NVDA's Settings
+- **Arrival:** NVDA menu (`NVDA+N`) → Preferences → Settings… opens NVDA's Settings
   dialog. Focus lands in the category list (reopening on the last-used
   category). Arrowing onto **"Invisinote"** announces the category and shows its
   panel.
@@ -112,7 +112,7 @@ outside NVDA; the pytest suite only covers the NVDA-free `_window` module.
 Automated gates: `ruff check` / `ruff format --check`, and `python -m pytest
 tests/`. Manual verification in live NVDA:
 
-- `NVDA+CTRL+S` → category list contains **Invisinote**; arrowing onto it is
+- NVDA menu (`NVDA+N`) → Preferences → Settings → category list contains **Invisinote**; arrowing onto it is
   announced; Tab order is Folders (list, add, remove) then File types (list,
   add, remove).
 - Add/remove a folder and a file type, press OK, reopen Settings → changes
