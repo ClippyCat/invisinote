@@ -34,7 +34,7 @@ one-shot config override would still time out after panning. Instead:
 - It wraps `handler._resetMessageTimer` on the instance: if the message buffer's first
   region **is** Invisinote's remembered region, stop any timer and return; otherwise call
   the original. Ownership by identity means NVDA's own messages keep normal timeouts.
-- The wrapper is installed in `GlobalPlugin.__init__` and removed in `terminate`.
+- The wrapper is installed on the first braille-only message (via `MessageHold`) and removed in `terminate`.
 - Normal dismissal still works: a key press / focus change replaces the buffer. The shown
   message records `handler._keyCountForLastMessage = keyboardHandler.keyCounter` like
   `message()` does; without it NVDA dismisses the held text on any app update (review fix).
