@@ -17,7 +17,7 @@ import addonHandler
 from scriptHandler import script
 from logHandler import log
 
-from . import _window
+from . import _launch, _window
 
 # Bind `_` (and the other gettext builtins) to this add-on's own catalog.
 # Without this, `_` resolves to NVDA's core catalog, which does not contain our
@@ -339,6 +339,20 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def script_open_path(self, gesture):
 		subprocess.Popen(f'explorer "{self.notesPath}"', shell=True)
 		ui.message(_("Opened path"))
+
+	@script(description=_("Open current note"))
+	def script_open_note(self, gesture):
+		if not self.notes:
+			ui.message(_("No note to open"))
+			return
+		path = self.notes[self.currentNoteIndex]
+		try:
+			_launch.open_for_editing(path)
+		except OSError:
+			# debugWarning, not exception: a missing note is expected and must not play the error tone.
+			log.debugWarning(f"invisinote: could not open note {path!r}", exc_info=True)
+			ui.message(_("Could not open note"))
+		# On success stay silent: the opened app announces its own window title.
 
 	@script(description=_("Open Invisinote settings"))
 	def script_open_settings(self, gesture):
@@ -664,6 +678,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
 	__gestures = {
 		"kb:NVDA+ALT+P": "open_path",
+		"kb:NVDA+ALT+F": "open_note",
 		"kb:NVDA+ALT+E": "cycle_encoding",
 		"kb:NVDA+ALT+SHIFT+E": "cycle_encoding_back",
 		"kb:NVDA+ALT+[": "previous_folder",

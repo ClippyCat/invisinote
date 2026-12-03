@@ -19,6 +19,7 @@ Invisinote 是一個 NVDA 附加元件，讓您不必離開目前正在使用的
 ### 資料夾與筆記
 
 * NVDA+ALT+P：在檔案總管中開啟目前資料夾
+* NVDA+ALT+F：以預設程式開啟目前筆記
 * NVDA+ALT+\[：上一個資料夾
 * NVDA+ALT+]：下一個資料夾
 * NVDA+ALT+N：載入目前資料夾中的筆記

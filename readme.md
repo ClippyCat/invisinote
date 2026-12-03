@@ -24,6 +24,7 @@ files you have added or changed since.
 ### Folders and notes
 
 * NVDA+ALT+P: open the current folder in File Explorer
+* NVDA+ALT+F: open the current note in its default app
 * NVDA+ALT+\[: previous folder
 * NVDA+ALT+]: next folder
 * NVDA+ALT+N: load the notes in the current folder
