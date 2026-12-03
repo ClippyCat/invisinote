@@ -21,7 +21,7 @@
 
 - No notes loaded yet (`self.notes` empty) → "No note to open", no exception.
 - Note file deleted/renamed since load → `OSError` → "Could not open note", logged, no traceback tone.
-- Extension with no associated app (e.g. `.log` on a bare system) → same `OSError` path.
+- Extension with no associated app → Windows "How do you want to open this file?" dialog (revised after review).
 - Path with spaces or non-ASCII (Chinese filenames) → `os.startfile` takes the path directly, no shell quoting.
 - Chinese manifest still translated after the description edit (byte-match).
 
@@ -57,5 +57,6 @@ These need live NVDA (the script imports NVDA modules; the repo has no NVDA test
 - [ ] Before NVDA+ALT+N: NVDA+ALT+F says "No note to open".
 - [ ] After loading, NVDA+ALT+F opens the note; only the app's title is announced (no Invisinote speech).
 - [ ] A note with spaces/Chinese in its name opens.
-- [ ] Delete a loaded note in Explorer, press NVDA+ALT+F → "Could not open note".
+- [ ] Delete a loaded note in Explorer, press NVDA+ALT+F → "Could not open note", no error tone.
+- [ ] (If you use script types) a .bat note opens in Notepad, not run.
 - [ ] NVDA+ALT+F appears in Input Gestures under invisinote as "Open current note".

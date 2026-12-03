@@ -17,7 +17,7 @@ import addonHandler
 from scriptHandler import script
 from logHandler import log
 
-from . import _window
+from . import _launch, _window
 
 # Bind `_` (and the other gettext builtins) to this add-on's own catalog.
 # Without this, `_` resolves to NVDA's core catalog, which does not contain our
@@ -345,10 +345,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		if not self.notes:
 			ui.message(_("No note to open"))
 			return
+		path = self.notes[self.currentNoteIndex]
 		try:
-			os.startfile(self.notes[self.currentNoteIndex])
+			_launch.open_for_editing(path)
 		except OSError:
-			log.exception("invisinote: could not open note")
+			# debugWarning, not exception: a missing note is expected and must not play the error tone.
+			log.debugWarning(f"invisinote: could not open note {path!r}", exc_info=True)
 			ui.message(_("Could not open note"))
 		# On success stay silent: the opened app announces its own window title.
 
