@@ -16,10 +16,12 @@ import braille
 import config
 import keyboardHandler
 import nvwave
+import winsound
+from urllib.parse import unquote, urlparse
 from scriptHandler import script
 from logHandler import log
 
-from . import _braille, _launch, _mdnav
+from . import _braille, _launch, _mdnav, _mnpatterns
 
 # Bind `_` (and the other gettext builtins) to this add-on's own catalog.
 # Without this, `_` resolves to NVDA's core catalog, which does not contain our
@@ -27,39 +29,101 @@ from . import _braille, _launch, _mdnav
 addonHandler.initTranslation()
 
 
-# Markdown navigation keys, bound only while the mode is on (Shift = previous).
-# Main-row digits only: numpad digits are NVDA review keys. Escape is never bound.
-_MD_KEYS = (
-	("h", "heading"),
-	("k", "link"),
-	("i", "list_item"),
-	("l", "list"),
-	("t", "table"),
-	("q", "quote"),
-	("c", "code"),
-) + tuple((str(n), f"heading{n}") for n in range(1, 7))
+# Markdown navigation commands, ported from Markdown Navigator. Bound only while the mode is
+# on (Shift = previous). Main-row digits only: numpad digits are NVDA review keys.
+# Escape is never bound. (name, key, kind, pattern attribute or heading level)
+_MD_ELEMENTS = (
+	("heading", "h", "line", "RE_HEADING"),
+	("list_item", "i", "line", "RE_LIST_ITEM"),
+	("separator", "s", "line", "RE_SEPARATOR"),
+	("checkbox", "x", "line", "RE_CHECKBOX"),
+	("list", "l", "block", "RE_LIST_ITEM"),
+	("table", "t", "block", "RE_TABLE"),
+	("quote", "q", "block", "RE_BLOCKQUOTE"),
+	("code", "c", "code", None),
+	("link", "k", "inline", "RE_LINK"),
+	("image", "g", "inline", "RE_IMAGE"),
+	("bold", "b", "inline", "RE_BOLD"),
+	("italic", "e", "inline", "RE_ITALIC"),
+	("strikethrough", "d", "inline", "RE_STRIKETHROUGH"),
+	("footnote", "f", "inline", "RE_FOOTNOTE"),
+	("math", "m", "inline", "RE_LATEX_MATH"),
+) + tuple((f"heading{n}", str(n), "line", n) for n in range(1, 7))
+
+
+def _md_regex(pattern):
+	if pattern is None:
+		return None
+	if isinstance(pattern, int):
+		return _mnpatterns.getHeadingRegex(pattern)
+	return getattr(_mnpatterns, pattern)
+
+
+_MD_ELEMENT_INFO = {name: (kind, _md_regex(pattern)) for name, _key, kind, pattern in _MD_ELEMENTS}
+
+_MD_TABLE_MOVES = {
+	# script suffix: (gesture, row offset, column offset, to edge)
+	"previous_column": ("kb:control+alt+leftArrow", 0, -1, False),
+	"next_column": ("kb:control+alt+rightArrow", 0, 1, False),
+	"previous_row": ("kb:control+alt+upArrow", -1, 0, False),
+	"next_row": ("kb:control+alt+downArrow", 1, 0, False),
+	"first_row": ("kb:control+alt+pageUp", -1, 0, True),
+	"last_row": ("kb:control+alt+pageDown", 1, 0, True),
+	"first_column": ("kb:control+alt+home", 0, -1, True),
+	"last_column": ("kb:control+alt+end", 0, 1, True),
+}
+_MD_TABLE_READS = {
+	# script suffix: (gesture, axis, start at first cell, move to the last cell read)
+	"speak_row": ("kb:NVDA+control+alt+leftArrow", "row", True, False),
+	"speak_column": ("kb:NVDA+control+alt+upArrow", "column", True, False),
+	"say_all_row": ("kb:NVDA+control+alt+rightArrow", "row", False, True),
+	"say_all_column": ("kb:NVDA+control+alt+downArrow", "column", False, True),
+}
+
 _MD_GESTURES = {}
-for _key, _name in _MD_KEYS:
+for _name, _key, _kind, _pattern in _MD_ELEMENTS:
 	_MD_GESTURES[f"kb:{_key}"] = f"md_{_name}_next"
 	_MD_GESTURES[f"kb:shift+{_key}"] = f"md_{_name}_previous"
-del _key, _name
+for _name, _spec in {**_MD_TABLE_MOVES, **_MD_TABLE_READS}.items():
+	_MD_GESTURES[_spec[0]] = f"md_table_{_name}"
+_MD_GESTURES.update(
+	{
+		"kb:,": "md_block_end",
+		"kb:shift+,": "md_block_start",
+		"kb:space": "md_activate",
+		"kb:enter": "md_activate",
+		"kb:numpadEnter": "md_activate",
+		"kb:NVDA+k": "md_link_destination",
+	}
+)
+del _name, _key, _kind, _pattern, _spec
 
 
-def _md_not_found(kind, direction, level=None):
-	if kind == "heading" and level is not None:
+def _md_not_found(name, direction):
+	# Markdown Navigator's exact wording.
+	if name.startswith("heading") and name != "heading":
+		level = int(name[len("heading") :])
 		if direction > 0:
-			return _("no next heading level {}").format(level)
-		return _("no previous heading level {}").format(level)
+			return _("No next heading at level {i}").format(i=level)
+		return _("No previous heading at level {i}").format(i=level)
 	messages = {
 		"heading": (_("no next heading"), _("no previous heading")),
-		"link": (_("no next link"), _("no previous link")),
 		"list_item": (_("no next list item"), _("no previous list item")),
+		"separator": (_("no next separator"), _("no previous separator")),
+		"checkbox": (_("no next check box"), _("no previous check box")),
 		"list": (_("no next list"), _("no previous list")),
 		"table": (_("no next table"), _("no previous table")),
 		"quote": (_("no next block quote"), _("no previous block quote")),
-		"code": (_("no next code block"), _("no previous code block")),
+		"code": (_("no next code"), _("no previous code")),
+		"link": (_("no next link"), _("no previous link")),
+		"image": (_("no next graphic"), _("no previous graphic")),
+		"bold": (_("no next bold"), _("no previous bold")),
+		"italic": (_("no next italic"), _("no previous italic")),
+		"strikethrough": (_("no next strikethrough"), _("no previous strikethrough")),
+		"footnote": (_("no next footnote"), _("no previous footnote")),
+		"math": (_("no next math formula"), _("no previous math formula")),
 	}
-	pair = messages[kind]
+	pair = messages[name]
 	return pair[0] if direction > 0 else pair[1]
 
 
@@ -560,42 +624,159 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			return
 		self._set_markdown_nav(not self.markdownNav)
 
-	def _md_ready(self):
+	def _md_lines(self):
 		if not self.notes:
 			self._report(_("No notes"))
-			return False
-		if not any(line.strip() for line in self.currentNoteLines):
-			self._report(_("Empty note"))
-			return False
-		return True
+			return None
+		return self.currentNoteLines
 
-	def _md_block(self, kind, direction, level=None):
-		if not self._md_ready():
-			return
-		index = _mdnav.find_block(self.currentNoteLines, self.currentLineIndex, direction, kind, level)
-		if index is None:
-			self._report(_md_not_found(kind, direction, level))
-			return
-		self._set_current_line(index)
-		self.selectionStart = None
-		self.selectionEnd = None
-		self._report(self._current_line())
-
-	def _md_link(self, direction):
-		if not self._md_ready():
-			return
-		hit = _mdnav.find_link(self.currentNoteLines, self.currentLineIndex, self.currentCharIndex, direction)
-		if hit is None:
-			self._report(_md_not_found("link", direction))
-			return
-		line, char, text = hit
-		if line != self.currentLineIndex:
+	def _md_move(self, line, char=None):
+		if char is None or line != self.currentLineIndex:
 			self._set_current_line(line)
-		self.currentCharIndex = char
-		self._update_word_index_from_char()
+		if char is not None:
+			self.currentCharIndex = char
+			self._update_word_index_from_char()
 		self.selectionStart = None
 		self.selectionEnd = None
-		self._report(text)
+
+	def _md_apply(self, hit):
+		# Line hits read the whole line; inline hits read only the matched text (as upstream).
+		self._md_move(hit.line, hit.char)
+		text = self._current_line() if hit.char is None else hit.text.rstrip("\r\n")
+		self._report(text or _("blank"))
+
+	def _md_element(self, name, direction):
+		lines = self._md_lines()
+		if lines is None:
+			return
+		kind, regex = _MD_ELEMENT_INFO[name]
+		line, char = self.currentLineIndex, self.currentCharIndex
+		if kind == "line":
+			hit = _mdnav.find_line(lines, line, direction, regex)
+		elif kind == "inline":
+			hit = _mdnav.find_inline(lines, line, char, direction, regex)
+		elif kind == "block":
+			hit = _mdnav.find_block(lines, line, direction, regex)
+		else:
+			hit = _mdnav.find_code(lines, line, char, direction)
+		if hit is None:
+			self._report(_md_not_found(name, direction))
+		else:
+			self._md_apply(hit)
+
+	def _md_boundary(self, direction):
+		lines = self._md_lines()
+		if lines is None:
+			return
+		hit = _mdnav.block_boundary(lines, self.currentLineIndex, direction)
+		if hit is None:
+			self._report(_("Not inside a list, table, or blockquote"))
+		else:
+			self._md_apply(hit)
+
+	def script_md_block_end(self, gesture):
+		self._md_boundary(1)
+
+	def script_md_block_start(self, gesture):
+		self._md_boundary(-1)
+
+	def _md_current_link(self):
+		if not self.notes:
+			return None
+		return _mdnav.link_at(self.currentNoteLines, self.currentLineIndex, self.currentCharIndex)
+
+	def script_md_activate(self, gesture):
+		# Space / Enter: follow the link at the position, otherwise let the key through.
+		link = self._md_current_link()
+		if link is None:
+			gesture.send()
+			return
+		destination = link[2]
+		if destination.startswith("#"):
+			target = _mdnav.anchor_line(self.currentNoteLines, unquote(destination[1:]))
+			if target is None:
+				self._report(_("No heading found for this link"))
+			else:
+				self._md_move(target)
+				self._report(self._current_line() or _("blank"))
+			return
+		try:
+			parsed = urlparse(destination)
+		except ValueError:
+			gesture.send()
+			return
+		if parsed.scheme or os.path.isabs(destination):
+			try:
+				os.startfile(destination)
+			except OSError:
+				log.debugWarning(f"invisinote: unable to open link {destination!r}", exc_info=True)
+				self._report(_("Unable to open this link"))
+			return
+		# Relative paths are not opened, as in Markdown Navigator.
+		gesture.send()
+
+	def script_md_link_destination(self, gesture):
+		repeat = scriptHandler.getLastScriptRepeatCount()
+		link = self._md_current_link()
+		if link is not None:
+			# Markdown Navigator shows a window on the second press; Invisinote never opens windows.
+			if repeat < 2:
+				self._report(link[2])
+			return
+		import globalCommands
+
+		native = getattr(globalCommands.commands, "script_reportLinkDestination", None)
+		if native is None:
+			gesture.send()
+			return
+		if repeat < 2:
+			try:
+				native(gesture, forceBrowseable=repeat == 1)
+			except TypeError:
+				native(gesture)
+
+	def _md_table_move(self, row_offset, column_offset, to_edge):
+		lines = self._md_lines()
+		if lines is None:
+			return
+		result = _mdnav.table_move(
+			lines, self.currentLineIndex, self.currentCharIndex, row_offset, column_offset, to_edge
+		)
+		if result == "not_in_table":
+			self._report(_("Not inside a table"))
+		elif result == "edge":
+			self._report(_("Edge of table"))
+		else:
+			self._md_move(result.line, result.char)
+			self._report(result.text or _("blank"))
+
+	def _md_table_read(self, axis, start_at_first, move):
+		lines = self._md_lines()
+		if lines is None:
+			return
+		result = _mdnav.table_read(lines, self.currentLineIndex, self.currentCharIndex, axis, start_at_first)
+		if result == "not_in_table":
+			self._report(_("Not inside a table"))
+			return
+		cells, (line, char) = result
+		if move:
+			self._md_move(line, char)
+		self._report(", ".join(text or _("blank") for text in cells))
+
+	def script_md_trap(self, gesture):
+		winsound.MessageBeep()
+
+	def getScript(self, gesture):
+		script = super().getScript(gesture)
+		if (
+			script is None
+			and self.markdownNav
+			and getattr(gesture, "isCharacter", False)
+			and config.conf["virtualBuffers"]["trapNonCommandGestures"]
+		):
+			# Like Markdown Navigator: block typed characters with no command while the mode is on.
+			return self.script_md_trap
+		return script
 
 	@script(description=_("Read current note"))
 	def script_read_note(self, gesture):
@@ -826,29 +1007,34 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	}
 
 
-def _make_md_script(kind, direction):
+def _make_md_element_script(name, direction):
 	# Undecorated on purpose: these are bound only while Markdown navigation is on,
 	# so they must not appear in Input Gestures as permanent global commands.
-	if kind == "link":
+	def md_script(self, gesture):
+		self._md_element(name, direction)
 
-		def script(self, gesture):
-			self._md_link(direction)
-
-	elif kind.startswith("heading") and kind != "heading":
-		level = int(kind[len("heading") :])
-
-		def script(self, gesture):
-			self._md_block("heading", direction, level)
-
-	else:
-
-		def script(self, gesture):
-			self._md_block(kind, direction)
-
-	return script
+	return md_script
 
 
-for _key, _kind in _MD_KEYS:
-	setattr(GlobalPlugin, f"script_md_{_kind}_next", _make_md_script(_kind, 1))
-	setattr(GlobalPlugin, f"script_md_{_kind}_previous", _make_md_script(_kind, -1))
-del _key, _kind
+def _make_md_table_move_script(row_offset, column_offset, to_edge):
+	def md_script(self, gesture):
+		self._md_table_move(row_offset, column_offset, to_edge)
+
+	return md_script
+
+
+def _make_md_table_read_script(axis, start_at_first, move):
+	def md_script(self, gesture):
+		self._md_table_read(axis, start_at_first, move)
+
+	return md_script
+
+
+for _name, _key, _kind, _pattern in _MD_ELEMENTS:
+	setattr(GlobalPlugin, f"script_md_{_name}_next", _make_md_element_script(_name, 1))
+	setattr(GlobalPlugin, f"script_md_{_name}_previous", _make_md_element_script(_name, -1))
+for _name, (_gesture, _rows, _columns, _edge) in _MD_TABLE_MOVES.items():
+	setattr(GlobalPlugin, f"script_md_table_{_name}", _make_md_table_move_script(_rows, _columns, _edge))
+for _name, (_gesture, _axis, _first, _move) in _MD_TABLE_READS.items():
+	setattr(GlobalPlugin, f"script_md_table_{_name}", _make_md_table_read_script(_axis, _first, _move))
+del _name, _key, _kind, _pattern, _gesture, _rows, _columns, _edge, _axis, _first, _move

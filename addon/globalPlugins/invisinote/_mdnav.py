@@ -6,7 +6,12 @@
 
 from collections import namedtuple
 
-import _mnpatterns as patterns
+try:
+	# Inside NVDA this module lives in the add-on's plugin package.
+	from . import _mnpatterns as patterns
+except ImportError:
+	# Unit tests import it as a top-level module.
+	import _mnpatterns as patterns
 
 # A navigation target. `char is None` is a line hit: the caller moves to the start of `line`
 # and reads the whole line. Otherwise the caller moves to `char` on `line` and reads `text`.
