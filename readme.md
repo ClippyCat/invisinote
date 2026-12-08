@@ -48,7 +48,8 @@ files you have added or changed since.
 
 NVDA+ALT+Space turns Markdown navigation on. While it is on, single letters jump
 through the current note's Markdown, wherever you are working. Add Shift to go
-back instead of forward.
+back instead of forward. While it is on, the letters and numbers below, with or
+without Shift, jump instead of typing in the app you are in.
 
 * H: next heading
 * 1 to 6: next heading at that level

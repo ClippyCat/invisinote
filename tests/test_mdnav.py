@@ -20,8 +20,8 @@ NOTE = [
 	"- two\n",  # 6
 	"\n",  # 7
 	"1) three\n",  # 8  same list (blank gap only after list item)
-	"para\n",  # 9
-	"\n",  # 10
+	"\n",  # 9
+	"para\n",  # 10 paragraph after a blank line ends the list
 	"* again\n",  # 11 list B start
 	"```py\n",  # 12 code start
 	"# not heading\n",  # 13
@@ -75,6 +75,23 @@ class FindBlockTests(unittest.TestCase):
 		self.assertEqual(_mdnav.find_block(lines, 0, 1, "code"), 1)
 		self.assertIsNone(_mdnav.find_block(lines, 0, 1, "heading"))
 		self.assertIsNone(_mdnav.find_block(lines, 0, 1, "list_item"))
+
+
+class ReviewFixTests(unittest.TestCase):
+	def test_inline_triple_backticks_do_not_open_fence(self):
+		lines = ["intro\n", "```npm install``` then run it\n", "# Real heading\n", "[x](http://a)\n"]
+		self.assertEqual(_mdnav.find_block(lines, 0, 1, "heading"), 2)
+		self.assertIsNone(_mdnav.find_block(lines, 0, 1, "code"))
+		self.assertEqual(_mdnav.find_link(lines, 0, 0, 1), (3, 0, "[x](http://a)"))
+
+	def test_front_matter_is_not_content(self):
+		lines = ["---\n", "title: x\n", "tags: a\n", "---\n", "- item\n", "## Real\n"]
+		self.assertEqual(_mdnav.find_block(lines, 0, 1, "heading"), 5)
+		self.assertEqual(_mdnav.find_block(lines, 0, 1, "list"), 4)
+
+	def test_wrapped_list_text_continues_list(self):
+		lines = ["- one\n", "wrapped\n", "- two\n", "\n", "para\n", "\n", "- three\n"]
+		self.assertEqual(_mdnav.find_block(lines, 0, 1, "list"), 6)
 
 
 class FindLinkTests(unittest.TestCase):

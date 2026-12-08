@@ -23,18 +23,33 @@ _BARE_URL = re.compile(r"(?:https?://|www\.)[^\s<>]+")
 _BARE_TRAILING = ".,;:!?)"
 
 # Line states from the fence pass.
-_TEXT, _OPEN, _CLOSE, _CODE = "text", "open", "close", "code"
+_TEXT, _OPEN, _CLOSE, _CODE, _META = "text", "open", "close", "code", "meta"
 
 
 def _strip(line):
 	return line.rstrip("\r\n")
 
 
+def _front_matter_end(texts):
+	"""Index of the closing line of YAML front matter at the top of the note, or -1."""
+	if not texts or texts[0].strip() != "---":
+		return -1
+	for i in range(1, len(texts)):
+		if texts[i].strip() in ("---", "..."):
+			return i
+	return -1
+
+
 def _fence_states(texts):
-	states = []
+	meta_end = _front_matter_end(texts)
+	states = [_META] * (meta_end + 1)
 	fence = None
-	for s in texts:
+	for s in texts[meta_end + 1 :]:
 		m = _FENCE.match(s)
+		if m and fence is None and m.group(1)[0] == "`" and "`" in s[m.end() :]:
+			# A backtick fence's info string cannot contain a backtick (CommonMark),
+			# so "```npm install``` then run it" is inline code, not a fence.
+			m = None
 		if fence is None:
 			if m:
 				fence = (m.group(1)[0], len(m.group(1)))
@@ -92,9 +107,11 @@ def _starts(lines, kind, level):
 		starts = [i for i in range(n) if states[i] == _TEXT and _is_item(texts[i])]
 	elif kind == "list":
 		in_list = False
+		after_blank = False
 		for i in range(n):
 			s = texts[i]
 			if states[i] == _TEXT and _is_blank(s):
+				after_blank = True
 				continue
 			if states[i] != _TEXT:
 				in_list = False
@@ -102,8 +119,11 @@ def _starts(lines, kind, level):
 				if not in_list:
 					starts.append(i)
 				in_list = True
-			elif not (in_list and s[:1] in (" ", "\t")):
+			elif not (in_list and (s[:1] in (" ", "\t") or not after_blank)):
+				# Indented lines, and unindented text wrapped directly under an item
+				# (no blank line between), continue the list.
 				in_list = False
+			after_blank = False
 	elif kind == "table":
 		for i in range(n - 1):
 			if (
