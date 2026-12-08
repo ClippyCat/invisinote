@@ -9,107 +9,105 @@ if _MOD_DIR not in sys.path:
 	sys.path.insert(0, _MOD_DIR)
 
 import _mdnav  # noqa: E402
+import _mnpatterns as P  # noqa: E402
 
-NOTE = [
+DOC = [
 	"# Title\n",  # 0
-	"intro #hashtag\n",  # 1
-	"\n",  # 2
-	"Sub\n",  # 3  setext level 2 title
-	"---\n",  # 4
-	"- one\n",  # 5  list A start
+	"Text with **bold** and *it* and ~~gone~~ and [^1] and $x$.\n",  # 1
+	"See [A](https://a.example) and ![pic](p.png) and `code`.\n",  # 2
+	"\n",  # 3
+	"- one\n",  # 4
+	"  - nested\n",  # 5
 	"- two\n",  # 6
-	"\n",  # 7
-	"1) three\n",  # 8  same list (blank gap only after list item)
-	"\n",  # 9
-	"para\n",  # 10 paragraph after a blank line ends the list
-	"* again\n",  # 11 list B start
-	"```py\n",  # 12 code start
-	"# not heading\n",  # 13
-	"```\n",  # 14
-	"> quote a\n",  # 15
-	"> quote b\n",  # 16
-	"| a | b |\n",  # 17 table start
-	"|---|:-:|\n",  # 18
-	"| 1 | 2 |\n",  # 19
-	"## Two\n",  # 20
-	"\n",  # 21
-	"***\n",  # 22 rule, not list
+	"- [ ] task\n",  # 7
+	"\n",  # 8
+	"---\n",  # 9
+	"> quote a\n",  # 10
+	"> quote b\n",  # 11
+	"| Name | Role |\n",  # 12
+	"| ---- | ---- |\n",  # 13
+	"| Ada  |      |\n",  # 14
+	"```python\n",  # 15
+	"# a hash line inside the fence (upstream H does not skip fences)\n",  # 16
+	"```\n",  # 17
+	"## Two {#two}\n",  # 18
+	"[jump](#two)",  # 19 no trailing newline
 ]
 
 
-class FindBlockTests(unittest.TestCase):
-	def test_headings_forward_and_levels(self):
-		self.assertEqual(_mdnav.find_block(NOTE, 0, 1, "heading"), 3)
-		self.assertEqual(_mdnav.find_block(NOTE, 3, 1, "heading"), 20)
-		self.assertEqual(_mdnav.find_block(NOTE, 0, 1, "heading", 2), 3)
-		self.assertIsNone(_mdnav.find_block(NOTE, 0, 1, "heading", 1))
-		self.assertEqual(_mdnav.find_block(NOTE, 20, -1, "heading"), 3)
-		self.assertIsNone(_mdnav.find_block(NOTE, 0, -1, "heading"))  # exclusive start
+class LineAndInlineTests(unittest.TestCase):
+	def test_line_kinds(self):
+		self.assertEqual(_mdnav.find_line(DOC, 0, 1, P.RE_HEADING), _mdnav.Hit(16, None, DOC[16]))
+		self.assertEqual(_mdnav.find_line(DOC, 0, 1, P.getHeadingRegex(2)).line, 18)
+		self.assertEqual(_mdnav.find_line(DOC, 0, 1, P.RE_LIST_ITEM).line, 4)
+		self.assertEqual(_mdnav.find_line(DOC, 0, 1, P.RE_SEPARATOR).line, 9)
+		self.assertEqual(_mdnav.find_line(DOC, 0, 1, P.RE_CHECKBOX).line, 7)
+		self.assertIsNone(_mdnav.find_line(DOC, 0, -1, P.RE_HEADING))
 
-	def test_hashtag_and_fenced_hash_not_headings(self):
-		self.assertEqual(_mdnav.find_block(NOTE, 0, 1, "heading"), 3)  # line 1 skipped
-		self.assertEqual(_mdnav.find_block(NOTE, 12, 1, "heading"), 20)  # skips line 13
+	def test_inline_kinds(self):
+		self.assertEqual(
+			_mdnav.find_inline(DOC, 0, 0, 1, P.RE_BOLD), _mdnav.Hit(1, DOC[1].index("**"), "**bold**")
+		)
+		self.assertEqual(_mdnav.find_inline(DOC, 1, 0, 1, P.RE_STRIKETHROUGH).text, "~~gone~~")
+		self.assertEqual(_mdnav.find_inline(DOC, 1, 0, 1, P.RE_FOOTNOTE).text, "[^1]")
+		self.assertEqual(_mdnav.find_inline(DOC, 1, 0, 1, P.RE_LATEX_MATH).text, "$x$")
+		link = _mdnav.find_inline(DOC, 1, 0, 1, P.RE_LINK)
+		self.assertEqual((link.line, link.text), (2, "[A](https://a.example)"))
+		self.assertEqual(_mdnav.find_inline(DOC, 2, link.char, 1, P.RE_IMAGE).text, "![pic](p.png)")
+		self.assertEqual(_mdnav.find_inline(DOC, 2, link.char, 1, P.RE_LINK).line, 19)  # image is not a link
 
-	def test_lists_and_items(self):
-		self.assertEqual(_mdnav.find_block(NOTE, 0, 1, "list"), 5)
-		self.assertEqual(_mdnav.find_block(NOTE, 6, 1, "list"), 11)  # 8 is same list
-		self.assertEqual(_mdnav.find_block(NOTE, 8, -1, "list"), 5)  # back to block start
-		self.assertEqual(_mdnav.find_block(NOTE, 6, 1, "list_item"), 8)
-		self.assertIsNone(_mdnav.find_block(NOTE, 11, 1, "list_item"))  # *** is a rule
-
-	def test_table_quote_code(self):
-		self.assertEqual(_mdnav.find_block(NOTE, 0, 1, "table"), 17)
-		self.assertEqual(_mdnav.find_block(NOTE, 0, 1, "quote"), 15)
-		self.assertIsNone(_mdnav.find_block(NOTE, 15, 1, "quote"))  # 16 is same quote
-		self.assertEqual(_mdnav.find_block(NOTE, 16, -1, "quote"), 15)
-		self.assertEqual(_mdnav.find_block(NOTE, 0, 1, "code"), 12)
-		self.assertIsNone(_mdnav.find_block(NOTE, 12, 1, "code"))  # closing fence is not a block
-
-	def test_crlf_lines(self):
-		lines = ["text\r\n", "## Two\r\n", "- a\r\n"]
-		self.assertEqual(_mdnav.find_block(lines, 0, 1, "heading", 2), 1)
-		self.assertEqual(_mdnav.find_block(lines, 0, 1, "list_item"), 2)
-
-	def test_unclosed_fence_runs_to_end(self):
-		lines = ["x\n", "~~~~\n", "# hidden\n", "~~~\n", "- hidden\n"]
-		self.assertEqual(_mdnav.find_block(lines, 0, 1, "code"), 1)
-		self.assertIsNone(_mdnav.find_block(lines, 0, 1, "heading"))
-		self.assertIsNone(_mdnav.find_block(lines, 0, 1, "list_item"))
+	def test_last_line_without_newline(self):
+		lines = ["a\n", "***"]
+		self.assertEqual(_mdnav.find_line(lines, 0, 1, P.RE_SEPARATOR).line, 1)
+		self.assertEqual(_mdnav.find_inline(DOC, 18, 0, 1, P.RE_LINK), _mdnav.Hit(19, 0, "[jump](#two)"))
 
 
-class ReviewFixTests(unittest.TestCase):
-	def test_inline_triple_backticks_do_not_open_fence(self):
-		lines = ["intro\n", "```npm install``` then run it\n", "# Real heading\n", "[x](http://a)\n"]
-		self.assertEqual(_mdnav.find_block(lines, 0, 1, "heading"), 2)
-		self.assertIsNone(_mdnav.find_block(lines, 0, 1, "code"))
-		self.assertEqual(_mdnav.find_link(lines, 0, 0, 1), (3, 0, "[x](http://a)"))
+class BlockTests(unittest.TestCase):
+	def test_blocks_and_lists(self):
+		self.assertEqual(_mdnav.find_block(DOC, 0, 1, P.RE_LIST_ITEM).line, 4)
+		self.assertEqual(_mdnav.find_block(DOC, 4, 1, P.RE_LIST_ITEM).line, 5)  # nested list starts a list
+		self.assertEqual(_mdnav.find_block(DOC, 0, 1, P.RE_TABLE).line, 12)
+		self.assertEqual(_mdnav.find_block(DOC, 0, 1, P.RE_BLOCKQUOTE).line, 10)
+		self.assertEqual(_mdnav.find_block(DOC, 11, -1, P.RE_BLOCKQUOTE).line, 10)
 
-	def test_front_matter_is_not_content(self):
-		lines = ["---\n", "title: x\n", "tags: a\n", "---\n", "- item\n", "## Real\n"]
-		self.assertEqual(_mdnav.find_block(lines, 0, 1, "heading"), 5)
-		self.assertEqual(_mdnav.find_block(lines, 0, 1, "list"), 4)
+	def test_code(self):
+		self.assertEqual(_mdnav.find_code(DOC, 0, 0, 1), _mdnav.Hit(2, DOC[2].index("`code`"), "`code`"))
+		self.assertEqual(_mdnav.find_code(DOC, 3, 0, 1).line, 15)
 
-	def test_wrapped_list_text_continues_list(self):
-		lines = ["- one\n", "wrapped\n", "- two\n", "\n", "para\n", "\n", "- three\n"]
-		self.assertEqual(_mdnav.find_block(lines, 0, 1, "list"), 6)
+	def test_block_end_at_document_end(self):
+		lines = ["> a\n", "> b"]
+		self.assertEqual(_mdnav.block_boundary(lines, 0, 1).line, 1)
+		self.assertEqual(_mdnav.block_boundary(DOC, 11, -1).line, 10)
+		self.assertIsNone(_mdnav.block_boundary(DOC, 0, 1))
 
 
-class FindLinkTests(unittest.TestCase):
-	def test_link_stepping_same_line(self):
-		lines = [
-			"See [A](http://a) and `[no](x)` ![img](p.png) [B][r] <https://c>\n",
-			"[r]: http://ref\n",
-			"bare https://d.example and www.e.example\n",
-		]
-		self.assertEqual(_mdnav.find_link(lines, 0, 0, 1), (0, 4, "[A](http://a)"))
-		self.assertEqual(_mdnav.find_link(lines, 0, 4, 1)[2], "[B][r]")
-		self.assertEqual(_mdnav.find_link(lines, 0, lines[0].index("[B]"), 1)[2], "<https://c>")
-		nxt = _mdnav.find_link(lines, 0, lines[0].index("<https"), 1)
-		self.assertEqual(nxt, (2, 5, "https://d.example"))  # line 1 definition skipped
-		self.assertEqual(_mdnav.find_link(lines, 2, 5, 1)[2], "www.e.example")
-		self.assertEqual(_mdnav.find_link(lines, 2, 5, -1)[2], "<https://c>")
-		self.assertIsNone(_mdnav.find_link(lines, 0, 4, -1))
-		self.assertIsNone(_mdnav.find_link(lines, 0, 0, -1))
+class LinkAndTableTests(unittest.TestCase):
+	def test_link_at_boundaries(self):
+		close = DOC[19].index(")")
+		self.assertEqual(_mdnav.link_at(DOC, 19, close)[2], "#two")
+		self.assertIsNone(_mdnav.link_at(DOC, 19, close + 1))
+		self.assertEqual(_mdnav.anchor_line(DOC, "two"), 18)
+
+	def test_table_column_from_char(self):
+		self.assertEqual(_mdnav.table_move(DOC, 12, 0, column_offset=1).text, "Role")
+		self.assertEqual(_mdnav.table_move(DOC, 12, 999, row_offset=1).line, 13)  # last column, next row
+		self.assertEqual(_mdnav.table_move(DOC, 12, 0, column_offset=-1), "edge")
+		self.assertEqual(_mdnav.table_move(DOC, 0, 0, row_offset=1), "not_in_table")
+		cells, last = _mdnav.table_read(DOC, 14, 0, "row", start_at_first=True)
+		self.assertEqual(cells, ["Ada", ""])
+
+
+class EmptyNoteTests(unittest.TestCase):
+	def test_empty_note_never_raises(self):
+		for lines in ([], ["\n"]):
+			with self.subTest(lines=lines):
+				self.assertIsNone(_mdnav.find_line(lines, 0, 1, P.RE_HEADING))
+				self.assertIsNone(_mdnav.find_inline(lines, 0, 0, 1, P.RE_LINK))
+				self.assertIsNone(_mdnav.find_block(lines, 0, 1, P.RE_TABLE))
+				self.assertIsNone(_mdnav.find_code(lines, 0, 0, -1))
+				self.assertIsNone(_mdnav.block_boundary(lines, 0, 1))
+				self.assertIsNone(_mdnav.link_at(lines, 0, 0))
+				self.assertEqual(_mdnav.table_move(lines, 0, 0, row_offset=1), "not_in_table")
 
 
 if __name__ == "__main__":

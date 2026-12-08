@@ -1,212 +1,198 @@
-# Markdown element finder for Invisinote's quick navigation.
-# Pure standard library: no NVDA imports, so it can be unit-tested on its own.
-# Works on the raw lines of a note (they may still end with "\n" or "\r\n").
+# Markdown navigation for Invisinote, ported from Markdown Navigator.
+# Copyright (C) 2026 Cary-rowen <manchen_0528@outlook.com> (original navigator.py logic, GPL-2.0-or-later).
+# Ported onto Invisinote's in-memory note lines: each function mirrors the named method of
+# Markdown Navigator's navigator.py at commit 777d3bb8e16f97cd81c372c1ebe99d3ea9724c26, with
+# FastDocumentManager replaced by a list of lines and a line index. Pure: no NVDA imports.
 
-import re
+from collections import namedtuple
 
-KINDS = ("heading", "list_item", "list", "table", "quote", "code")
+import _mnpatterns as patterns
 
-_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-_ATX = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]|$)")
-_SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
-_HR = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
-_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\S")
-_QUOTE = re.compile(r"^ {0,3}>")
-_DEFINITION = re.compile(r"^ {0,3}\[[^\]]+\]:")
-
-_CODE_SPAN = re.compile(r"(`+).+?\1")
-_IMAGE = re.compile(r"!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])?")
-_INLINE_LINK = re.compile(r"\[[^\]]+\]\([^)]*\)")
-_REF_LINK = re.compile(r"\[[^\]]+\]\[[^\]]*\]")
-_AUTOLINK = re.compile(r"<(?:https?://|www\.)[^>\s]+>")
-_BARE_URL = re.compile(r"(?:https?://|www\.)[^\s<>]+")
-_BARE_TRAILING = ".,;:!?)"
-
-# Line states from the fence pass.
-_TEXT, _OPEN, _CLOSE, _CODE, _META = "text", "open", "close", "code", "meta"
+# A navigation target. `char is None` is a line hit: the caller moves to the start of `line`
+# and reads the whole line. Otherwise the caller moves to `char` on `line` and reads `text`.
+Hit = namedtuple("Hit", "line char text")
 
 
-def _strip(line):
-	return line.rstrip("\r\n")
+def _getter(lines):
+	def getText(index):
+		return lines[index] if 0 <= index < len(lines) else ""
+
+	return getText
 
 
-def _front_matter_end(texts):
-	"""Index of the closing line of YAML front matter at the top of the note, or -1."""
-	if not texts or texts[0].strip() != "---":
-		return -1
-	for i in range(1, len(texts)):
-		if texts[i].strip() in ("---", "..."):
-			return i
-	return -1
+def _line_hit(lines, index):
+	return Hit(index, None, lines[index])
 
 
-def _fence_states(texts):
-	meta_end = _front_matter_end(texts)
-	states = [_META] * (meta_end + 1)
-	fence = None
-	for s in texts[meta_end + 1 :]:
-		m = _FENCE.match(s)
-		if m and fence is None and m.group(1)[0] == "`" and "`" in s[m.end() :]:
-			# A backtick fence's info string cannot contain a backtick (CommonMark),
-			# so "```npm install``` then run it" is inline code, not a fence.
-			m = None
-		if fence is None:
-			if m:
-				fence = (m.group(1)[0], len(m.group(1)))
-				states.append(_OPEN)
-			else:
-				states.append(_TEXT)
-		elif m and m.group(1)[0] == fence[0] and len(m.group(1)) >= fence[1] and not s[m.end() :].strip():
-			fence = None
-			states.append(_CLOSE)
+def find_line(lines, line, direction, regex):
+	"""_navigateFast with focus_element=False: the next/previous line where regex.search matches."""
+	index = line + direction
+	while 0 <= index < len(lines):
+		if regex.search(lines[index]):
+			return _line_hit(lines, index)
+		index += direction
+	return None
+
+
+def find_inline(lines, line, char, direction, regex):
+	"""_navigateFast with focus_element=True: the next/previous match, starting on the current line."""
+	getText = _getter(lines)
+	matches = list(regex.finditer(getText(line)))
+	if direction == 1:
+		target = next((m for m in matches if m.start() > char), None)
+	else:
+		target = next((m for m in reversed(matches) if m.start() < char), None)
+	if target:
+		return Hit(line, target.start(), target.group())
+	index = line + direction
+	while 0 <= index < len(lines):
+		matches = list(regex.finditer(lines[index]))
+		if matches:
+			m = matches[0] if direction == 1 else matches[-1]
+			return Hit(index, m.start(), m.group())
+		index += direction
+	return None
+
+
+def find_block(lines, line, direction, regex):
+	"""_navigateBlockFast: tables, block quotes, and lists (via getListBlockStarts)."""
+	getText = _getter(lines)
+	n = len(lines)
+	if regex is patterns.RE_LIST_ITEM:
+		starts = patterns.getListBlockStarts(getText, n)
+		if direction == 1:
+			target = next((i for i in starts if i > line), None)
 		else:
-			states.append(_CODE)
-	return states
+			target = next((i for i in reversed(starts) if i < line), None)
+		return None if target is None else _line_hit(lines, target)
 
+	def isMatch(index):
+		return bool(regex.match(getText(index)))
 
-def _is_blank(s):
-	return not s.strip()
+	in_block = isMatch(line)
+	# When navigating backward while inside a block, first locate block start.
+	if direction == -1 and in_block:
+		if line - 1 >= 0 and isMatch(line - 1):
+			start = line
+			while start > 0 and isMatch(start - 1):
+				start -= 1
+			return _line_hit(lines, start)
 
-
-def _is_item(s):
-	return bool(_ITEM.match(s)) and not _HR.match(s)
-
-
-def _heading_level(texts, states, i):
-	if states[i] != _TEXT:
-		return None
-	s = texts[i]
-	m = _ATX.match(s)
-	if m:
-		return len(m.group(1))
-	if _is_blank(s) or _is_item(s) or _QUOTE.match(s) or _SETEXT.match(s) or _HR.match(s):
-		return None
-	if i + 1 < len(texts) and states[i + 1] == _TEXT:
-		u = _SETEXT.match(texts[i + 1])
-		if u:
-			return 1 if u.group(1)[0] == "=" else 2
+	index = line + direction
+	while 0 <= index < n:
+		is_match = isMatch(index)
+		if in_block:
+			if not is_match:
+				in_block = False
+		elif is_match:
+			target = index
+			if direction == -1:
+				while target > 0 and isMatch(target - 1):
+					target -= 1
+			return _line_hit(lines, target)
+		index += direction
 	return None
 
 
-def _is_delimiter_row(s):
-	stripped = s.strip()
-	return "-" in stripped and "|" in stripped and set(stripped) <= set("|-: \t")
-
-
-def _starts(lines, kind, level):
-	texts = [_strip(line) for line in lines]
-	states = _fence_states(texts)
-	n = len(texts)
-	starts = []
-	if kind == "heading":
-		for i in range(n):
-			lvl = _heading_level(texts, states, i)
-			if lvl is not None and (level is None or lvl == level):
-				starts.append(i)
-	elif kind == "list_item":
-		starts = [i for i in range(n) if states[i] == _TEXT and _is_item(texts[i])]
-	elif kind == "list":
-		in_list = False
-		after_blank = False
-		for i in range(n):
-			s = texts[i]
-			if states[i] == _TEXT and _is_blank(s):
-				after_blank = True
-				continue
-			if states[i] != _TEXT:
-				in_list = False
-			elif _is_item(s):
-				if not in_list:
-					starts.append(i)
-				in_list = True
-			elif not (in_list and (s[:1] in (" ", "\t") or not after_blank)):
-				# Indented lines, and unindented text wrapped directly under an item
-				# (no blank line between), continue the list.
-				in_list = False
-			after_blank = False
-	elif kind == "table":
-		for i in range(n - 1):
-			if (
-				states[i] == _TEXT
-				and states[i + 1] == _TEXT
-				and "|" in texts[i]
-				and not _is_delimiter_row(texts[i])
-				and _is_delimiter_row(texts[i + 1])
-			):
-				starts.append(i)
-	elif kind == "quote":
-		prev = False
-		for i in range(n):
-			cur = states[i] == _TEXT and bool(_QUOTE.match(texts[i]))
-			if cur and not prev:
-				starts.append(i)
-			prev = cur
-	elif kind == "code":
-		starts = [i for i in range(n) if states[i] == _OPEN]
+def find_code(lines, line, char, direction):
+	"""_navigateCodeFast: fenced code block boundaries and inline code."""
+	getText = _getter(lines)
+	current = getText(line)
+	should_skip_block = False
+	if patterns.RE_CODE_BLOCK.match(current):
+		has_info = len(current.strip()) > 3
+		if direction == 1:
+			should_skip_block = True
+		else:
+			# Don't skip upwards from a start tag; from an end tag, skip up to the start.
+			should_skip_block = not has_info
 	else:
-		raise ValueError(f"unknown kind: {kind!r}")
-	return starts
+		caret = max(char, 0)
+		matches = list(patterns.RE_INLINE_CODE.finditer(current))
+		if direction == 1:
+			target = next((m for m in matches if m.start() > caret), None)
+		else:
+			target = next((m for m in reversed(matches) if m.start() < caret), None)
+		if target:
+			return Hit(line, target.start(), target.group())
 
-
-def find_block(lines, start, direction, kind, level=None):
-	"""Return the index of the next (direction=1) or previous (-1) element of `kind`,
-	searching strictly after or before `start`. Block kinds return the block's first line."""
-	starts = _starts(lines, kind, level)
-	if direction > 0:
-		return next((i for i in starts if i > start), None)
-	return next((i for i in reversed(starts) if i < start), None)
-
-
-def _mask(text, pattern):
-	return pattern.sub(lambda m: " " * len(m.group(0)), text)
-
-
-def _line_links(s):
-	"""(start, end) spans of links on one line, in order."""
-	if _DEFINITION.match(s):
-		return []
-	work = _mask(s, _CODE_SPAN)
-	work = _mask(work, _IMAGE)
-	spans = []
-	for pattern in (_INLINE_LINK, _REF_LINK, _AUTOLINK):
-		for m in pattern.finditer(work):
-			spans.append((m.start(), m.end()))
-		work = _mask(work, pattern)
-	for m in _BARE_URL.finditer(work):
-		end = m.end()
-		while end > m.start() and s[end - 1] in _BARE_TRAILING:
-			end -= 1
-		if end > m.start():
-			spans.append((m.start(), end))
-	return sorted(spans)
-
-
-def find_link(lines, line_index, char_index, direction):
-	"""Return (line, char_start, raw_text) of the next/previous link, or None."""
-	texts = [_strip(line) for line in lines]
-	states = _fence_states(texts)
-
-	def links(i):
-		if states[i] != _TEXT:
-			return []
-		return [(i, a, texts[i][a:b]) for a, b in _line_links(texts[i])]
-
-	if not texts or not 0 <= line_index < len(texts):
-		return None
-	if direction > 0:
-		hit = next((link for link in links(line_index) if link[1] > char_index), None)
-		if hit:
-			return hit
-		for i in range(line_index + 1, len(texts)):
-			found = links(i)
-			if found:
-				return found[0]
-	else:
-		hit = next((link for link in reversed(links(line_index)) if link[1] < char_index), None)
-		if hit:
-			return hit
-		for i in range(line_index - 1, -1, -1):
-			found = links(i)
-			if found:
-				return found[-1]
+	index = line + direction
+	while 0 <= index < len(lines):
+		text = lines[index]
+		if patterns.RE_CODE_BLOCK.match(text):
+			if direction == -1 and len(text.strip()) <= 3:
+				# Found an end tag: look back for its start tag, else stop here.
+				scan = index
+				while scan > 0:
+					scan -= 1
+					previous = lines[scan]
+					if patterns.RE_CODE_BLOCK.match(previous) and len(previous.strip()) > 3:
+						index = scan
+						break
+			return _line_hit(lines, index)
+		if not should_skip_block:
+			matches = list(patterns.RE_INLINE_CODE.finditer(text))
+			if matches:
+				m = matches[0] if direction == 1 else matches[-1]
+				return Hit(index, m.start(), m.group())
+		index += direction
 	return None
+
+
+def block_boundary(lines, line, direction):
+	"""_find_block_boundary: the line after (1) or the start of (-1) the current list, table or quote.
+	A target past the last line lands at the end of the note's text."""
+	n = len(lines)
+	target = patterns.getBlockBoundary(_getter(lines), n, line, direction)
+	if target is None or n == 0:
+		return None
+	if target >= n:
+		last = lines[n - 1]
+		return Hit(n - 1, len(last.rstrip("\r\n")), last)
+	return _line_hit(lines, target)
+
+
+def link_at(lines, line, char):
+	"""(start, end, destination, label) of the inline link containing `char`, or None."""
+	if not 0 <= line < len(lines):
+		return None
+	return patterns.getMarkdownLinkAtOffset(lines[line], char)
+
+
+def anchor_line(lines, anchor):
+	"""Line of the heading carrying an explicit {#anchor}, or None."""
+	return patterns.findHeadingAnchor(_getter(lines), len(lines), anchor)
+
+
+def table_move(lines, line, char, row_offset=0, column_offset=0, to_edge=False):
+	"""_navigateTableFast: Hit at the target cell's content, or "not_in_table" / "edge"."""
+	context = patterns.getTableContext(_getter(lines), len(lines), line, char)
+	if context is None:
+		return "not_in_table"
+	target = patterns.getTableCellForMovement(context, row_offset, column_offset, to_edge)
+	if target is None:
+		return "edge"
+	row_line, cell = target
+	return Hit(row_line, cell["content_start"], cell["text"])
+
+
+def table_read(lines, line, char, axis, start_at_first):
+	"""_markdownTableSayAll's cell selection: (cell texts, (line, char) of the last cell) or
+	"not_in_table"."""
+	context = patterns.getTableContext(_getter(lines), len(lines), line, char)
+	if context is None:
+		return "not_in_table"
+	rows, current_row, current_column = context
+	if axis == "row":
+		row_line, cells = rows[current_row]
+		start_column = 0 if start_at_first else current_column
+		selected = [(row_line, cell) for cell in cells[start_column:]]
+	elif axis == "column":
+		start_row = 0 if start_at_first else current_row
+		selected = [
+			(row_line, cells[min(current_column, len(cells) - 1)]) for row_line, cells in rows[start_row:]
+		]
+	else:
+		raise ValueError(f"Unknown table axis {axis!r}")
+	last_line, last_cell = selected[-1]
+	return [cell["text"] for _, cell in selected], (last_line, last_cell["content_start"])
