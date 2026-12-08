@@ -44,7 +44,7 @@ Reading:
 - NVDA+ALT+.: next character
 - NVDA+ALT+H: start of line
 - NVDA+ALT+': end of line
-- NVDA+ALT+Space: turn Markdown navigation on or off. While it is on, H, 1 to 6, K, I, L, T, Q and C jump to the next heading, heading at that level, link, list item, list, table, block quote or code block; add Shift to go back
+- NVDA+ALT+Space: turn Markdown navigation on or off. While it is on, single keys jump through the note's Markdown exactly like the Markdown Navigator add-on (H, 1 to 6, I, L, T, Q, C, S, X, K, G, B, E, D, F, M, comma, Space or Enter on a link, NVDA+K, and Ctrl+Alt table keys); add Shift to go back
 
 Copying:
 - NVDA+ALT+A: copy the whole note

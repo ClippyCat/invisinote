@@ -46,28 +46,60 @@ files you have added or changed since.
 
 ### Markdown navigation
 
-NVDA+ALT+Space turns Markdown navigation on. While it is on, single letters jump
-through the current note's Markdown, wherever you are working. Add Shift to go
-back instead of forward. While it is on, the letters and numbers below, with or
-without Shift, jump instead of typing in the app you are in.
+NVDA+ALT+Space turns Markdown navigation on. While it is on, single keys jump
+through the current note's Markdown, wherever you are working. The commands and
+what they recognise work exactly like the Markdown Navigator add-on. Add Shift to a
+letter or number to go back instead of forward.
 
 * H: next heading
 * 1 to 6: next heading at that level
-* K: next link
 * I: next list item
-* L: next list
+* L: next list, including nested lists
 * T: next table
 * Q: next block quote
-* C: next code block
+* C: next code block or inline code
+* S: next separator (`---`, `***`)
+* X: next checkbox (`- [ ]`, `- [x]`)
+* K: next link (`[text](url)`)
+* G: next image
+* B: next bold text
+* E: next italic text
+* D: next strikethrough text
+* F: next footnote
+* M: next math expression
+* Comma: the line after the current list, table or block quote; Shift+comma: its
+  first line
+* Space or Enter on a link: follow it. A link to a heading anchor (`#name`) jumps to
+  that heading; a web address or full file path opens in its default app. Elsewhere,
+  Space and Enter type normally.
+* NVDA+K: report where the link at your position points. Off a link, NVDA's own
+  command runs.
 
-You hear the line exactly as it is written in the note, for example
-`## Setup steps`. For a link, you hear only the link itself, and pressing K again
-moves to the next link on the same line. At the end of the note you hear, for
-example, "no next heading", and your position stays where it was. Other keys,
-including Escape, keep working normally in the app you are in, and all the
-NVDA+ALT commands keep working too. Jumps start from the line after your current
-position, so to reach an element on the first line of a note, move past it and
-press Shift with its letter.
+Inside a Markdown table:
+
+* Ctrl+Alt+Left or Right Arrow: previous or next cell in the row
+* Ctrl+Alt+Up or Down Arrow: cell above or below
+* Ctrl+Alt+Home or End: first or last cell in the row
+* Ctrl+Alt+Page Up or Page Down: first or last cell in the column
+* NVDA+Ctrl+Alt+Left Arrow: read the current row
+* NVDA+Ctrl+Alt+Up Arrow: read the current column
+* NVDA+Ctrl+Alt+Right Arrow: read from the current cell to the end of the row
+* NVDA+Ctrl+Alt+Down Arrow: read from the current cell to the end of the column
+
+Outside a Markdown table these keys say "Not inside a table" while the mode is on.
+
+For headings, lists, tables and the other whole-line elements you hear the line
+exactly as it is written, for example `## Setup steps`. For links, bold text and
+the other inline elements you hear only the element itself. At the end of the note
+you hear, for example, "no next heading", and your position stays where it was.
+Jumps start after your current position, so to reach an element on the first line
+of a note, move past it and press Shift with its key.
+
+While the mode is on, any other typed character is blocked with a beep instead of
+reaching the app you are in, as long as NVDA's "Trap all non-command gestures from
+reaching the document" setting (Browse Mode settings) is on. That includes keys
+other add-ons or browse mode use on web pages. Escape and all NVDA+ALT commands
+always keep working.
 
 Markdown navigation stays on when you move to another note. It turns off when you
 press NVDA+ALT+Space again, move to another folder, or load the notes again
@@ -76,6 +108,10 @@ window or control. If NVDA's "Audio indication of focus and browse modes" settin
 is on, you hear NVDA's browse mode sound when it turns on and its focus mode sound
 when it turns off; otherwise NVDA says "Markdown navigation on" or "Markdown
 navigation off".
+
+Markdown navigation is based on the
+[Markdown Navigator](https://github.com/cary-rowen/markdownNavigator) add-on by
+Cary-rowen, licensed under the GNU GPL.
 
 ### Copying
 

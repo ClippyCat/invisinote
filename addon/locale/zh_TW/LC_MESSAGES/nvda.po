@@ -46,7 +46,7 @@ msgid ""
 "- NVDA+ALT+.: next character\n"
 "- NVDA+ALT+H: start of line\n"
 "- NVDA+ALT+': end of line\n"
-"- NVDA+ALT+Space: turn Markdown navigation on or off. While it is on, H, 1 to 6, K, I, L, T, Q and C jump to the next heading, heading at that level, link, list item, list, table, block quote or code block; add Shift to go back\n"
+"- NVDA+ALT+Space: turn Markdown navigation on or off. While it is on, single keys jump through the note's Markdown exactly like the Markdown Navigator add-on (H, 1 to 6, I, L, T, Q, C, S, X, K, G, B, E, D, F, M, comma, Space or Enter on a link, NVDA+K, and Ctrl+Alt table keys); add Shift to go back\n"
 "\n"
 "Copying:\n"
 "- NVDA+ALT+A: copy the whole note\n"
@@ -83,7 +83,7 @@ msgstr ""
 "- NVDA+ALT+.：下一個字元\n"
 "- NVDA+ALT+H：行首\n"
 "- NVDA+ALT+'：行尾\n"
-"- NVDA+ALT+Space：開啟或關閉 Markdown 導覽。開啟期間，H、1 到 6、K、I、L、T、Q 與 C 可跳至下一個標題、該層級的標題、連結、清單項目、清單、表格、引用區塊或程式碼區塊；加按 Shift 則往回跳\n"
+"- NVDA+ALT+Space：開啟或關閉 Markdown 導覽。開啟期間，可用單一按鍵在筆記的 Markdown 中跳躍，操作與 Markdown Navigator 附加元件完全相同（H、1 到 6、I、L、T、Q、C、S、X、K、G、B、E、D、F、M、逗號、在連結上按空白鍵或 Enter、NVDA+K，以及 Ctrl+Alt 表格按鍵）；加按 Shift 則往回跳\n"
 "\n"
 "複製：\n"
 "- NVDA+ALT+A：複製整則筆記\n"
@@ -323,11 +323,7 @@ msgstr "未載入筆記"
 msgid "Turn off Markdown navigation when focus moves"
 msgstr "焦點移動時關閉 Markdown 導覽"
 
-msgid "no next heading level {}"
-msgstr "沒有下一個第 {} 層標題"
 
-msgid "no previous heading level {}"
-msgstr "沒有上一個第 {} 層標題"
 
 msgid "no next heading"
 msgstr "沒有下一個標題"
@@ -365,8 +361,77 @@ msgstr "沒有下一個引用區塊"
 msgid "no previous block quote"
 msgstr "沒有上一個引用區塊"
 
-msgid "no next code block"
-msgstr "沒有下一個程式碼區塊"
+msgid "No next heading at level {i}"
+msgstr "沒有下一個第 {i} 層標題"
 
-msgid "no previous code block"
-msgstr "沒有上一個程式碼區塊"
+msgid "No previous heading at level {i}"
+msgstr "沒有上一個第 {i} 層標題"
+
+msgid "no next separator"
+msgstr "沒有下一個分隔線"
+
+msgid "no previous separator"
+msgstr "沒有上一個分隔線"
+
+msgid "no next check box"
+msgstr "沒有下一個核取方塊"
+
+msgid "no previous check box"
+msgstr "沒有上一個核取方塊"
+
+msgid "no next code"
+msgstr "沒有下一個程式碼"
+
+msgid "no previous code"
+msgstr "沒有上一個程式碼"
+
+msgid "no next graphic"
+msgstr "沒有下一個圖片"
+
+msgid "no previous graphic"
+msgstr "沒有上一個圖片"
+
+msgid "no next bold"
+msgstr "沒有下一個粗體"
+
+msgid "no previous bold"
+msgstr "沒有上一個粗體"
+
+msgid "no next italic"
+msgstr "沒有下一個斜體"
+
+msgid "no previous italic"
+msgstr "沒有上一個斜體"
+
+msgid "no next strikethrough"
+msgstr "沒有下一個刪除線"
+
+msgid "no previous strikethrough"
+msgstr "沒有上一個刪除線"
+
+msgid "no next footnote"
+msgstr "沒有下一個註腳"
+
+msgid "no previous footnote"
+msgstr "沒有上一個註腳"
+
+msgid "no next math formula"
+msgstr "沒有下一個數學式"
+
+msgid "no previous math formula"
+msgstr "沒有上一個數學式"
+
+msgid "Not inside a list, table, or blockquote"
+msgstr "不在清單、表格或引用區塊中"
+
+msgid "No heading found for this link"
+msgstr "找不到此連結的標題"
+
+msgid "Unable to open this link"
+msgstr "無法開啟此連結"
+
+msgid "Not inside a table"
+msgstr "不在表格中"
+
+msgid "Edge of table"
+msgstr "表格邊緣"
