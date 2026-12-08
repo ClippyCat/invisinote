@@ -44,7 +44,7 @@ Reading:
 - NVDA+ALT+.: next character
 - NVDA+ALT+H: start of line
 - NVDA+ALT+': end of line
-- NVDA+ALT+Space: render the note as Markdown and read it in a browse-mode window
+- NVDA+ALT+Space: turn Markdown navigation on or off. While it is on, single keys jump through the note's Markdown exactly like the Markdown Navigator add-on (H, 1 to 6, I, L, T, Q, C, S, X, K, G, B, E, D, F, M, comma, Space or Enter on a link, NVDA+K, and Ctrl+Alt table keys); add Shift to go back
 
 Copying:
 - NVDA+ALT+A: copy the whole note
@@ -56,6 +56,7 @@ Copying:
 Encoding:
 - NVDA+ALT+E: switch to the next note encoding
 - NVDA+ALT+SHIFT+E: switch to the previous note encoding
+- NVDA+ALT+B: switch between speech and braille output and braille-only output
 
 Settings live in NVDA's Settings dialog under the Invisinote category. An Open Invisinote settings command that jumps straight to that category is available in NVDA's Input Gestures dialog, under the invisinote category, if you would like to assign a shortcut of your own.
 """),
@@ -70,7 +71,7 @@ Settings live in NVDA's Settings dialog under the Invisinote category. An Open I
 	# Documentation file name
 	"addon_docFileName": "readme.html",
 	# Minimum NVDA version supported (e.g. "2019.3.0", minor version is optional)
-	"addon_minimumNVDAVersion": "2019.3.0",
+	"addon_minimumNVDAVersion": "2024.1.0",
 	# Last NVDA version supported/tested (e.g. "2024.4.0", ideally more recent than minimum version)
 	"addon_lastTestedNVDAVersion": "2026.1",
 	# Add-on update channel (default is None, denoting stable releases,
