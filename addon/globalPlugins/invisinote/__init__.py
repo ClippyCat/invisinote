@@ -1,7 +1,5 @@
 import re
 import os
-import sys
-import time
 import ui
 import api
 import wx
@@ -17,26 +15,52 @@ import addonHandler
 import braille
 import config
 import keyboardHandler
+import nvwave
 from scriptHandler import script
 from logHandler import log
 
-from . import _braille, _launch, _window
+from . import _braille, _launch, _mdnav
 
 # Bind `_` (and the other gettext builtins) to this add-on's own catalog.
 # Without this, `_` resolves to NVDA's core catalog, which does not contain our
 # strings, so every message falls back to English even when a translation exists.
 addonHandler.initTranslation()
 
-# Make the vendored, pure-Python markdown library importable at runtime.
-# NVDA's bundled interpreter does not ship markdown, so it travels with the add-on.
-_VENDOR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_vendor")
-if _VENDOR_DIR not in sys.path:
-	sys.path.insert(0, _VENDOR_DIR)
 
-# Off-screen relocation timing for the markdown render window.
-_RENDER_HIDE_DELAY_MS = 30
-_RENDER_HIDE_RETRY_MS = 50
-_RENDER_HIDE_TIMEOUT_S = 1.0
+# Markdown navigation keys, bound only while the mode is on (Shift = previous).
+# Main-row digits only: numpad digits are NVDA review keys. Escape is never bound.
+_MD_KEYS = (
+	("h", "heading"),
+	("k", "link"),
+	("i", "list_item"),
+	("l", "list"),
+	("t", "table"),
+	("q", "quote"),
+	("c", "code"),
+) + tuple((str(n), f"heading{n}") for n in range(1, 7))
+_MD_GESTURES = {}
+for _key, _name in _MD_KEYS:
+	_MD_GESTURES[f"kb:{_key}"] = f"md_{_name}_next"
+	_MD_GESTURES[f"kb:shift+{_key}"] = f"md_{_name}_previous"
+del _key, _name
+
+
+def _md_not_found(kind, direction, level=None):
+	if kind == "heading" and level is not None:
+		if direction > 0:
+			return _("no next heading level {}").format(level)
+		return _("no previous heading level {}").format(level)
+	messages = {
+		"heading": (_("no next heading"), _("no previous heading")),
+		"link": (_("no next link"), _("no previous link")),
+		"list_item": (_("no next list item"), _("no previous list item")),
+		"list": (_("no next list"), _("no previous list")),
+		"table": (_("no next table"), _("no previous table")),
+		"quote": (_("no next block quote"), _("no previous block quote")),
+		"code": (_("no next code block"), _("no previous code block")),
+	}
+	pair = messages[kind]
+	return pair[0] if direction > 0 else pair[1]
 
 
 def _note_encodings():
@@ -216,6 +240,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self.brailleOnlyFile = os.path.join(self.configFolder, "braille_only.txt")
 		self._load_braille_only()
 		self._hold = _braille.MessageHold()
+		self.markdownNav = False
+		self._markdownNavFocus = None
 		InvisinoteSettingsPanel.plugin = self
 		settingsDialogs.NVDASettingsDialog.categoryClasses.append(InvisinoteSettingsPanel)
 
@@ -435,6 +461,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		except (ValueError, AttributeError):
 			pass
 		InvisinoteSettingsPanel.plugin = None
+		self._set_markdown_nav(False, cue=False)
 		self._hold.close()
 		super().terminate()
 
@@ -460,79 +487,77 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			folder = os.path.basename(self.notesPath.rstrip("/\\")) or self.notesPath
 			self._report(_("No next folder, {}").format(folder))
 
-	def _render_markdown(self, text):
-		try:
-			import markdown
-		except ImportError:
-			return None
-		try:
-			return markdown.markdown(
-				text,
-				extensions=[
-					"markdown.extensions.fenced_code",
-					"markdown.extensions.tables",
-					"markdown.extensions.sane_lists",
-				],
-			)
-		except Exception:
-			log.exception("Markdown rendering failed")
-			return None
+	def _mode_cue(self, on):
+		# Follow NVDA's "Audio indication of focus and browse modes", like browse mode does.
+		# The mode name is not note content, so the spoken form ignores braille-only.
+		if config.conf["virtualBuffers"]["passThroughAudioIndication"]:
+			wave = "browseMode.wav" if on else "focusMode.wav"
+			nvwave.playWaveFile(os.path.join(globalVars.appDir, "waves", wave))
+		else:
+			ui.message(_("Markdown navigation on") if on else _("Markdown navigation off"))
 
-	def _hide_render_window(self, before, expected_title, our_pid, deadline):
-		try:
-			after = _window.enum_top_level_windows()
-			metadata = _window.collect_candidate_metadata(after, before, our_pid)
-			hwnd = _window.select_render_window(before, after, metadata, expected_title)
-			if hwnd:
-				log.debug(f"invisinote: render window {hwnd} rect before move: {_window.window_rect(hwnd)}")
-				_window.move_window_offscreen(hwnd)
-				_window.hide_from_taskbar(hwnd)
-				log.debug(f"invisinote: render window {hwnd} rect after move: {_window.window_rect(hwnd)}")
-				return
-			if time.time() < deadline:
-				wx.CallLater(
-					_RENDER_HIDE_RETRY_MS,
-					self._hide_render_window,
-					before,
-					expected_title,
-					our_pid,
-					deadline,
-				)
-			else:
-				log.debugWarning("invisinote: timed out finding the render window; leaving it visible")
-		except Exception:
-			log.exception("invisinote: could not move render window off-screen; leaving it visible")
+	def _set_markdown_nav(self, on, cue=True):
+		on = bool(on)
+		if on == self.markdownNav:
+			return
+		self.markdownNav = on
+		if on:
+			self._markdownNavFocus = api.getFocusObject()
+			for identifier, name in _MD_GESTURES.items():
+				self.bindGesture(identifier, name)
+		else:
+			self._markdownNavFocus = None
+			for identifier in _MD_GESTURES:
+				try:
+					self.removeGestureBinding(identifier)
+				except LookupError:
+					pass
+		if cue:
+			self._mode_cue(on)
 
-	@script(description=_("Render note as markdown"))
-	def script_render_markdown(self, gesture):
-		content = self._get_current_note_content()
-		if not content:
+	@script(description=_("Toggle Markdown navigation"))
+	def script_toggle_markdown_nav(self, gesture):
+		if not self.markdownNav and not self.notes:
+			self._report(_("No note loaded"))
+			return
+		self._set_markdown_nav(not self.markdownNav)
+
+	def _md_ready(self):
+		if not self.notes:
+			self._report(_("No notes"))
+			return False
+		if not any(line.strip() for line in self.currentNoteLines):
 			self._report(_("Empty note"))
+			return False
+		return True
+
+	def _md_block(self, kind, direction, level=None):
+		if not self._md_ready():
 			return
-		html = self._render_markdown(content)
-		if html is None:
-			self._report(_("Markdown rendering unavailable"))
+		index = _mdnav.find_block(self.currentNoteLines, self.currentLineIndex, direction, kind, level)
+		if index is None:
+			self._report(_md_not_found(kind, direction, level))
 			return
-		title = os.path.basename(self.notes[self.currentNoteIndex])
-		# Snapshot windows, then arm a timer that finds the about-to-open
-		# browse-mode window and slides it off-screen. browseableMessage blocks
-		# in a modal loop until Escape on known NVDA builds; arming BEFORE the
-		# call is what lets the wx timer fire inside that loop.
-		try:
-			before = set(_window.enum_top_level_windows())
-			deadline = time.time() + _RENDER_HIDE_TIMEOUT_S
-			wx.CallLater(
-				_RENDER_HIDE_DELAY_MS,
-				self._hide_render_window,
-				before,
-				title,
-				os.getpid(),
-				deadline,
-			)
-			log.debug(f"invisinote: armed off-screen mover ({len(before)} windows before render)")
-		except Exception:
-			log.exception("invisinote: could not arm off-screen mover; render window will be visible")
-		ui.browseableMessage(html, title=title, isHtml=True)
+		self._set_current_line(index)
+		self.selectionStart = None
+		self.selectionEnd = None
+		self._report(self._current_line())
+
+	def _md_link(self, direction):
+		if not self._md_ready():
+			return
+		hit = _mdnav.find_link(self.currentNoteLines, self.currentLineIndex, self.currentCharIndex, direction)
+		if hit is None:
+			self._report(_md_not_found("link", direction))
+			return
+		line, char, text = hit
+		if line != self.currentLineIndex:
+			self._set_current_line(line)
+		self.currentCharIndex = char
+		self._update_word_index_from_char()
+		self.selectionStart = None
+		self.selectionEnd = None
+		self._report(text)
 
 	@script(description=_("Read current note"))
 	def script_read_note(self, gesture):
@@ -753,10 +778,38 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		"kb:NVDA+ALT+H": "start_of_line",
 		"kb:NVDA+ALT+'": "end_of_line",
 		"kb:NVDA+ALT+SHIFT+A": "read_note",
-		"kb:NVDA+ALT+SPACE": "render_markdown",
+		"kb:NVDA+ALT+SPACE": "toggle_markdown_nav",
 		"kb:NVDA+ALT+A": "copy_note",
 		"kb:NVDA+ALT+;": "copy_line",
 		"kb:NVDA+ALT+F9": "set_selection_start",
 		"kb:NVDA+ALT+F10": "set_selection_end",
 		"kb:NVDA+ALT+BACKSPACE": "clear_markers",
 	}
+
+
+def _make_md_script(kind, direction):
+	# Undecorated on purpose: these are bound only while Markdown navigation is on,
+	# so they must not appear in Input Gestures as permanent global commands.
+	if kind == "link":
+
+		def script(self, gesture):
+			self._md_link(direction)
+
+	elif kind.startswith("heading") and kind != "heading":
+		level = int(kind[len("heading") :])
+
+		def script(self, gesture):
+			self._md_block("heading", direction, level)
+
+	else:
+
+		def script(self, gesture):
+			self._md_block(kind, direction)
+
+	return script
+
+
+for _key, _kind in _MD_KEYS:
+	setattr(GlobalPlugin, f"script_md_{_kind}_next", _make_md_script(_kind, 1))
+	setattr(GlobalPlugin, f"script_md_{_kind}_previous", _make_md_script(_kind, -1))
+del _key, _kind
