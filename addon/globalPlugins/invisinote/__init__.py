@@ -131,6 +131,10 @@ class InvisinoteSettingsPanel(settingsDialogs.SettingsPanel):
 		cycle_helper = guiHelper.BoxSizerHelper(self, sizer=settingsSizer)
 		self._braille_only_cb = cycle_helper.addItem(wx.CheckBox(self, label=_("Braille only")))
 		self._braille_only_cb.SetValue(plugin.brailleOnly if plugin else False)
+		self._md_auto_off_cb = cycle_helper.addItem(
+			wx.CheckBox(self, label=_("Turn off Markdown navigation when focus moves"))
+		)
+		self._md_auto_off_cb.SetValue(plugin.markdownNavAutoOff if plugin else True)
 		self._cycle_list = cycle_helper.addLabeledControl(
 			_("Cycle encodings"), nvdaControls.CustomCheckListBox, choices=labels
 		)
@@ -196,7 +200,11 @@ class InvisinoteSettingsPanel(settingsDialogs.SettingsPanel):
 		if self.plugin:
 			checked = [self._encoding_codecs[i] for i in self._cycle_list.GetCheckedItems()]
 			self.plugin.apply_settings(
-				self._paths, self._file_types, checked, self._braille_only_cb.GetValue()
+				self._paths,
+				self._file_types,
+				checked,
+				self._braille_only_cb.GetValue(),
+				self._md_auto_off_cb.GetValue(),
 			)
 
 
@@ -239,6 +247,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self.brailleOnly = False
 		self.brailleOnlyFile = os.path.join(self.configFolder, "braille_only.txt")
 		self._load_braille_only()
+		self.markdownNavAutoOff = True
+		self.markdownNavAutoOffFile = os.path.join(self.configFolder, "markdown_nav_auto_off.txt")
+		self._load_markdown_nav_auto_off()
 		self._hold = _braille.MessageHold()
 		self.markdownNav = False
 		self._markdownNavFocus = None
@@ -304,6 +315,29 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def _persist_braille_only(self):
 		with open(self.brailleOnlyFile, "w", encoding="utf-8") as f:
 			f.write(("1" if self.brailleOnly else "0") + "\n")
+
+	def _load_markdown_nav_auto_off(self):
+		if os.path.exists(self.markdownNavAutoOffFile):
+			with open(self.markdownNavAutoOffFile, "r", encoding="utf-8") as f:
+				self.markdownNavAutoOff = f.read().strip() != "0"
+
+	def _persist_markdown_nav_auto_off(self):
+		with open(self.markdownNavAutoOffFile, "w", encoding="utf-8") as f:
+			f.write(("1" if self.markdownNavAutoOff else "0") + "\n")
+
+	def event_gainFocus(self, obj, nextHandler):
+		# Let NVDA announce the new focus first, so a spoken "off" is not cut off by it.
+		nextHandler()
+		if not (self.markdownNav and self.markdownNavAutoOff):
+			return
+		try:
+			# Some apps (e.g. Teams) re-fire focus on the same control; that is not a move.
+			same = obj == self._markdownNavFocus
+		except Exception:
+			log.debugWarning("invisinote: could not compare focus objects", exc_info=True)
+			same = False
+		if not same:
+			self._set_markdown_nav(False)
 
 	def _report(self, text):
 		# Braille-only keeps note content out of screen shares and recordings: show it in braille,
@@ -435,9 +469,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			InvisinoteSettingsPanel,
 		)
 
-	def apply_settings(self, paths, file_types, cycle_encodings, braille_only):
+	def apply_settings(self, paths, file_types, cycle_encodings, braille_only, markdown_nav_auto_off=True):
 		self.brailleOnly = bool(braille_only)
 		self._persist_braille_only()
+		self.markdownNavAutoOff = bool(markdown_nav_auto_off)
+		self._persist_markdown_nav_auto_off()
 		self.paths = list(paths) or [os.path.join(self.configFolder, "notes")]
 		self.currentPathIndex = min(self.currentPathIndex, len(self.paths) - 1)
 		self.notesPath = self.paths[self.currentPathIndex]
@@ -471,6 +507,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			self.currentPathIndex -= 1
 			self.notesPath = self.paths[self.currentPathIndex]
 			folder = os.path.basename(self.notesPath.rstrip("/\\")) or self.notesPath
+			self._set_markdown_nav(False)
 			self._report(folder + " " + self._load_notes())
 		else:
 			folder = os.path.basename(self.notesPath.rstrip("/\\")) or self.notesPath
@@ -482,6 +519,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			self.currentPathIndex += 1
 			self.notesPath = self.paths[self.currentPathIndex]
 			folder = os.path.basename(self.notesPath.rstrip("/\\")) or self.notesPath
+			self._set_markdown_nav(False)
 			self._report(folder + " " + self._load_notes())
 		else:
 			folder = os.path.basename(self.notesPath.rstrip("/\\")) or self.notesPath
@@ -575,6 +613,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
 	@script(description=_("Load all notes"))
 	def script_load_notes(self, gesture):
+		self._set_markdown_nav(False)
 		self._report(self._load_notes())
 
 	@script(description=_("Move to next note"))
