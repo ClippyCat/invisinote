@@ -4,7 +4,9 @@
 # Markdown Navigator's navigator.py at commit 777d3bb8e16f97cd81c372c1ebe99d3ea9724c26, with
 # FastDocumentManager replaced by a list of lines and a line index. Pure: no NVDA imports.
 
+import os
 from collections import namedtuple
+from urllib.parse import urlparse
 
 try:
 	# Inside NVDA this module lives in the add-on's plugin package.
@@ -162,6 +164,25 @@ def link_at(lines, line, char):
 	if not 0 <= line < len(lines):
 		return None
 	return patterns.getMarkdownLinkAtOffset(lines[line], char)
+
+
+def link_action(lines, line, char):
+	"""What Space/Enter do at the position, following script_activateMarkdownLink:
+	("anchor", destination) for "#name", ("open", destination) for a URL with a scheme or an
+	absolute path, or None (not on a link, or a relative path): the key is left to NVDA and the app."""
+	link = link_at(lines, line, char)
+	if link is None:
+		return None
+	destination = link[2]
+	if destination.startswith("#"):
+		return ("anchor", destination)
+	try:
+		parsed = urlparse(destination)
+	except ValueError:
+		return None
+	if parsed.scheme or os.path.isabs(destination):
+		return ("open", destination)
+	return None
 
 
 def anchor_line(lines, anchor):

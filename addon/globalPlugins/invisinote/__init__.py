@@ -17,7 +17,7 @@ import config
 import keyboardHandler
 import nvwave
 import winsound
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote
 from scriptHandler import script
 from logHandler import log
 
@@ -685,14 +685,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			return None
 		return _mdnav.link_at(self.currentNoteLines, self.currentLineIndex, self.currentCharIndex)
 
+	def _md_link_action(self):
+		if not self.notes:
+			return None
+		return _mdnav.link_action(self.currentNoteLines, self.currentLineIndex, self.currentCharIndex)
+
 	def script_md_activate(self, gesture):
-		# Space / Enter: follow the link at the position, otherwise let the key through.
-		link = self._md_current_link()
-		if link is None:
-			gesture.send()
+		# Space / Enter on a link. getScript only routes the key here when there is something to
+		# follow; otherwise NVDA and the app handle it as if Invisinote weren't there.
+		action = self._md_link_action()
+		if action is None:
 			return
-		destination = link[2]
-		if destination.startswith("#"):
+		kind, destination = action
+		if kind == "anchor":
 			target = _mdnav.anchor_line(self.currentNoteLines, unquote(destination[1:]))
 			if target is None:
 				self._report(_("No heading found for this link"))
@@ -701,39 +706,19 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 				self._report(self._current_line() or _("blank"))
 			return
 		try:
-			parsed = urlparse(destination)
-		except ValueError:
-			gesture.send()
-			return
-		if parsed.scheme or os.path.isabs(destination):
-			try:
-				os.startfile(destination)
-			except OSError:
-				log.debugWarning(f"invisinote: unable to open link {destination!r}", exc_info=True)
-				self._report(_("Unable to open this link"))
-			return
-		# Relative paths are not opened, as in Markdown Navigator.
-		gesture.send()
+			os.startfile(destination)
+		except OSError:
+			log.debugWarning(f"invisinote: unable to open link {destination!r}", exc_info=True)
+			self._report(_("Unable to open this link"))
 
 	def script_md_link_destination(self, gesture):
-		repeat = scriptHandler.getLastScriptRepeatCount()
+		# NVDA+K on a link. Off a link, getScript leaves the key to NVDA's own command.
 		link = self._md_current_link()
-		if link is not None:
-			# Markdown Navigator shows a window on the second press; Invisinote never opens windows.
-			if repeat < 2:
-				self._report(link[2])
+		if link is None:
 			return
-		import globalCommands
-
-		native = getattr(globalCommands.commands, "script_reportLinkDestination", None)
-		if native is None:
-			gesture.send()
-			return
-		if repeat < 2:
-			try:
-				native(gesture, forceBrowseable=repeat == 1)
-			except TypeError:
-				native(gesture)
+		# Markdown Navigator shows a window on the second press; Invisinote never opens windows.
+		if scriptHandler.getLastScriptRepeatCount() < 2:
+			self._report(link[2])
 
 	def _md_table_move(self, row_offset, column_offset, to_edge):
 		lines = self._md_lines()
@@ -768,6 +753,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
 	def getScript(self, gesture):
 		script = super().getScript(gesture)
+		func = getattr(script, "__func__", None)
+		if func is GlobalPlugin.script_md_activate and self._md_link_action() is None:
+			# Not on a followable link: let NVDA keep looking (browse mode, the app, ...) so Space
+			# and Enter behave normally. Returned before the trap, so they are never blocked.
+			return None
+		if func is GlobalPlugin.script_md_link_destination and self._md_current_link() is None:
+			return None
 		if (
 			script is None
 			and self.markdownNav

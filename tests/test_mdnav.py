@@ -88,6 +88,17 @@ class LinkAndTableTests(unittest.TestCase):
 		self.assertIsNone(_mdnav.link_at(DOC, 19, close + 1))
 		self.assertEqual(_mdnav.anchor_line(DOC, "two"), 18)
 
+	def test_link_action(self):
+		# What Space/Enter do at a position: follow an anchor, open a URL or absolute path,
+		# or None (let NVDA and the app handle the key, as if Invisinote weren't there).
+		lines = ["[go](#two) [web](https://a.example) [abs](C:/x/y.txt) [rel](other.md) plain\n"]
+		self.assertEqual(_mdnav.link_action(lines, 0, 1), ("anchor", "#two"))
+		self.assertEqual(_mdnav.link_action(lines, 0, lines[0].index("[web]")), ("open", "https://a.example"))
+		self.assertEqual(_mdnav.link_action(lines, 0, lines[0].index("[abs]")), ("open", "C:/x/y.txt"))
+		self.assertIsNone(_mdnav.link_action(lines, 0, lines[0].index("[rel]")))
+		self.assertIsNone(_mdnav.link_action(lines, 0, lines[0].index("plain")))
+		self.assertIsNone(_mdnav.link_action([], 0, 0))
+
 	def test_table_column_from_char(self):
 		self.assertEqual(_mdnav.table_move(DOC, 12, 0, column_offset=1).text, "Role")
 		self.assertEqual(_mdnav.table_move(DOC, 12, 999, row_offset=1).line, 13)  # last column, next row
