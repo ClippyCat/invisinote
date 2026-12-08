@@ -70,8 +70,9 @@ letter or number to go back instead of forward.
 * Comma: the line after the current list, table or block quote; Shift+comma: its
   first line
 * Space or Enter on a link: follow it. A link to a heading anchor (`#name`) jumps to
-  that heading; a web address or full file path opens in its default app. Elsewhere,
-  Space and Enter type normally.
+  that heading; a web address (`http` or `https`) opens in your browser. For safety,
+  links to files, programs or anything else are never opened, unlike Markdown
+  Navigator. Elsewhere, Space and Enter work normally.
 * NVDA+K: report where the link at your position points. Off a link, NVDA's own
   command runs.
 

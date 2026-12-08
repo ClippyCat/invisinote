@@ -93,9 +93,13 @@ Navigator's exact message and keep the position.
 - **Space, Enter, numpad Enter:** if the position is inside a `[text](url)` link
   (`getMarkdownLinkAtOffset` at the char index): `#anchor` → jump to the heading with that
   `{#anchor}` (`findHeadingAnchor`), report the line, or "No heading found for this link";
-  a URL with a scheme or an absolute path → `os.startfile`, "Unable to open this link" on
-  failure (silent on success; focus moving to the browser then auto-offs if the setting is
-  on); anything else (relative path) or not on a link → `gesture.send()` (types normally).
+  an `http`/`https` URL → `os.startfile`, "Unable to open this link" on failure (silent on
+  success; focus moving to the browser then auto-offs if the setting is on). **Deviation
+  from upstream (user decision after review):** other schemes, file paths and absolute paths
+  are never opened, so a note link can't launch a program. Anything else, or not on a link →
+  `getScript` returns no script, so NVDA keeps looking (browse mode, the app) and the key
+  behaves normally (review fix: `gesture.send()` from a GlobalPlugin skipped those layers).
+  NVDA+K off a link is likewise left to NVDA's own command.
 - **NVDA+K:** on a link → report its destination; pressed twice → Markdown Navigator shows
   it in a browseable window (`ui.browseableMessage`). **Invisinote never opens windows**,
   so pressed twice reports the destination again via `_report` (builder's call — flag at

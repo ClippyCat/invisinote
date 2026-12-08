@@ -4,7 +4,6 @@
 # Markdown Navigator's navigator.py at commit 777d3bb8e16f97cd81c372c1ebe99d3ea9724c26, with
 # FastDocumentManager replaced by a list of lines and a line index. Pure: no NVDA imports.
 
-import os
 from collections import namedtuple
 from urllib.parse import urlparse
 
@@ -167,9 +166,9 @@ def link_at(lines, line, char):
 
 
 def link_action(lines, line, char):
-	"""What Space/Enter do at the position, following script_activateMarkdownLink:
-	("anchor", destination) for "#name", ("open", destination) for a URL with a scheme or an
-	absolute path, or None (not on a link, or a relative path): the key is left to NVDA and the app."""
+	"""What Space/Enter do at the position, adapted from script_activateMarkdownLink:
+	("anchor", destination) for "#name", ("open", destination) for an http or https address,
+	or None (anything else): the key is left to NVDA and the app."""
 	link = link_at(lines, line, char)
 	if link is None:
 		return None
@@ -180,7 +179,9 @@ def link_action(lines, line, char):
 		parsed = urlparse(destination)
 	except ValueError:
 		return None
-	if parsed.scheme or os.path.isabs(destination):
+	# Invisinote deviation (user decision): only web addresses open, so a note can never launch a
+	# program or file; Markdown Navigator also opens any scheme and absolute paths.
+	if parsed.scheme.lower() in ("http", "https"):
 		return ("open", destination)
 	return None
 

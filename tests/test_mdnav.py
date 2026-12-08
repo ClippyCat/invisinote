@@ -91,12 +91,19 @@ class LinkAndTableTests(unittest.TestCase):
 	def test_link_action(self):
 		# What Space/Enter do at a position: follow an anchor, open a URL or absolute path,
 		# or None (let NVDA and the app handle the key, as if Invisinote weren't there).
-		lines = ["[go](#two) [web](https://a.example) [abs](C:/x/y.txt) [rel](other.md) plain\n"]
+		# User decision: only http(s) addresses open; file paths, programs and other schemes don't.
+		lines = [
+			"[go](#two) [web](https://a.example) [plain](http://b.example) [abs](C:/x/y.txt) "
+			"[bat](file:///C:/run.bat) [mail](mailto:a@b.c) [rel](other.md) plain\n"
+		]
 		self.assertEqual(_mdnav.link_action(lines, 0, 1), ("anchor", "#two"))
 		self.assertEqual(_mdnav.link_action(lines, 0, lines[0].index("[web]")), ("open", "https://a.example"))
-		self.assertEqual(_mdnav.link_action(lines, 0, lines[0].index("[abs]")), ("open", "C:/x/y.txt"))
-		self.assertIsNone(_mdnav.link_action(lines, 0, lines[0].index("[rel]")))
-		self.assertIsNone(_mdnav.link_action(lines, 0, lines[0].index("plain")))
+		self.assertEqual(
+			_mdnav.link_action(lines, 0, lines[0].index("[plain]")), ("open", "http://b.example")
+		)
+		for label in ("[abs]", "[bat]", "[mail]", "[rel]"):
+			self.assertIsNone(_mdnav.link_action(lines, 0, lines[0].index(label)), label)
+		self.assertIsNone(_mdnav.link_action(lines, 0, lines[0].rindex("plain")))
 		self.assertIsNone(_mdnav.link_action([], 0, 0))
 
 	def test_table_column_from_char(self):
