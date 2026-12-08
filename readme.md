@@ -42,8 +42,39 @@ files you have added or changed since.
 * NVDA+ALT+.: next character
 * NVDA+ALT+H: start of line
 * NVDA+ALT+': end of line
-* NVDA+ALT+Space: render the note as Markdown and read it in a browse-mode
-  window
+* NVDA+ALT+Space: turn Markdown navigation on or off (see below)
+
+### Markdown navigation
+
+NVDA+ALT+Space turns Markdown navigation on. While it is on, single letters jump
+through the current note's Markdown, wherever you are working. Add Shift to go
+back instead of forward.
+
+* H: next heading
+* 1 to 6: next heading at that level
+* K: next link
+* I: next list item
+* L: next list
+* T: next table
+* Q: next block quote
+* C: next code block
+
+You hear the line exactly as it is written in the note, for example
+`## Setup steps`. For a link, you hear only the link itself, and pressing K again
+moves to the next link on the same line. At the end of the note you hear, for
+example, "no next heading", and your position stays where it was. Other keys,
+including Escape, keep working normally in the app you are in, and all the
+NVDA+ALT commands keep working too. Jumps start from the line after your current
+position, so to reach an element on the first line of a note, move past it and
+press Shift with its letter.
+
+Markdown navigation stays on when you move to another note. It turns off when you
+press NVDA+ALT+Space again, move to another folder, or load the notes again
+(NVDA+ALT+N), and, if the setting below is checked, when focus moves to another
+window or control. If NVDA's "Audio indication of focus and browse modes" setting
+is on, you hear NVDA's browse mode sound when it turns on and its focus mode sound
+when it turns off; otherwise NVDA says "Markdown navigation on" or "Markdown
+navigation off".
 
 ### Copying
 
@@ -76,8 +107,11 @@ category, if you would like to assign a shortcut of your own.
 * **Braille only** — show everything Invisinote says on your braille display only,
   never spoken, so note content stays out of screen shares and recordings. Messages
   stay on the display until your next action. Also toggled with NVDA+ALT+B.
-  In braille-only mode, the rendered note view (NVDA+ALT+SPACE) and the title of an app
-  opened with NVDA+ALT+F are still spoken by NVDA.
+  In braille-only mode, the title of an app opened with NVDA+ALT+F is still spoken by
+  NVDA.
+* **Turn off Markdown navigation when focus moves** — checked by default. When
+  checked, Markdown navigation turns off as soon as focus moves to another window
+  or control. When unchecked, it stays on until you press NVDA+ALT+Space again.
 * **Cycle encodings** — the encodings NVDA+ALT+E and NVDA+ALT+SHIFT+E step
   through. Uncheck the ones you never use so cycling stays short. If the active
   encoding is unchecked, Invisinote falls back to the first one still enabled.

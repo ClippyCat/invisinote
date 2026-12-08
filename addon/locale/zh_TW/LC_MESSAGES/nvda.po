@@ -46,7 +46,7 @@ msgid ""
 "- NVDA+ALT+.: next character\n"
 "- NVDA+ALT+H: start of line\n"
 "- NVDA+ALT+': end of line\n"
-"- NVDA+ALT+Space: render the note as Markdown and read it in a browse-mode window\n"
+"- NVDA+ALT+Space: turn Markdown navigation on or off. While it is on, H, 1 to 6, K, I, L, T, Q and C jump to the next heading, heading at that level, link, list item, list, table, block quote or code block; add Shift to go back\n"
 "\n"
 "Copying:\n"
 "- NVDA+ALT+A: copy the whole note\n"
@@ -83,7 +83,7 @@ msgstr ""
 "- NVDA+ALT+.：下一個字元\n"
 "- NVDA+ALT+H：行首\n"
 "- NVDA+ALT+'：行尾\n"
-"- NVDA+ALT+Space：將筆記轉譯為 Markdown，並在瀏覽模式視窗中閱讀\n"
+"- NVDA+ALT+Space：開啟或關閉 Markdown 導覽。開啟期間，H、1 到 6、K、I、L、T、Q 與 C 可跳至下一個標題、該層級的標題、連結、清單項目、清單、表格、引用區塊或程式碼區塊；加按 Shift 則往回跳\n"
 "\n"
 "複製：\n"
 "- NVDA+ALT+A：複製整則筆記\n"
@@ -171,9 +171,6 @@ msgstr "移至上一個資料夾"
 
 msgid "Move to next folder"
 msgstr "移至下一個資料夾"
-
-msgid "Render note as markdown"
-msgstr "將筆記轉譯為 Markdown"
 
 msgid "Read current note"
 msgstr "朗讀目前筆記"
@@ -266,9 +263,6 @@ msgstr "沒有筆記"
 msgid "Empty note"
 msgstr "空白筆記"
 
-msgid "Markdown rendering unavailable"
-msgstr "無法轉譯 Markdown"
-
 msgid "Note copied"
 msgstr "已複製筆記"
 
@@ -313,3 +307,66 @@ msgstr "沒有選取內容"
 
 msgid "selection cleared"
 msgstr "已清除選取"
+
+msgid "Toggle Markdown navigation"
+msgstr "切換 Markdown 導覽"
+
+msgid "Markdown navigation on"
+msgstr "Markdown 導覽開啟"
+
+msgid "Markdown navigation off"
+msgstr "Markdown 導覽關閉"
+
+msgid "No note loaded"
+msgstr "未載入筆記"
+
+msgid "Turn off Markdown navigation when focus moves"
+msgstr "焦點移動時關閉 Markdown 導覽"
+
+msgid "no next heading level {}"
+msgstr "沒有下一個第 {} 層標題"
+
+msgid "no previous heading level {}"
+msgstr "沒有上一個第 {} 層標題"
+
+msgid "no next heading"
+msgstr "沒有下一個標題"
+
+msgid "no previous heading"
+msgstr "沒有上一個標題"
+
+msgid "no next link"
+msgstr "沒有下一個連結"
+
+msgid "no previous link"
+msgstr "沒有上一個連結"
+
+msgid "no next list item"
+msgstr "沒有下一個清單項目"
+
+msgid "no previous list item"
+msgstr "沒有上一個清單項目"
+
+msgid "no next list"
+msgstr "沒有下一個清單"
+
+msgid "no previous list"
+msgstr "沒有上一個清單"
+
+msgid "no next table"
+msgstr "沒有下一個表格"
+
+msgid "no previous table"
+msgstr "沒有上一個表格"
+
+msgid "no next block quote"
+msgstr "沒有下一個引用區塊"
+
+msgid "no previous block quote"
+msgstr "沒有上一個引用區塊"
+
+msgid "no next code block"
+msgstr "沒有下一個程式碼區塊"
+
+msgid "no previous code block"
+msgstr "沒有上一個程式碼區塊"

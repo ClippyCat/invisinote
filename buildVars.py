@@ -44,7 +44,7 @@ Reading:
 - NVDA+ALT+.: next character
 - NVDA+ALT+H: start of line
 - NVDA+ALT+': end of line
-- NVDA+ALT+Space: render the note as Markdown and read it in a browse-mode window
+- NVDA+ALT+Space: turn Markdown navigation on or off. While it is on, H, 1 to 6, K, I, L, T, Q and C jump to the next heading, heading at that level, link, list item, list, table, block quote or code block; add Shift to go back
 
 Copying:
 - NVDA+ALT+A: copy the whole note
