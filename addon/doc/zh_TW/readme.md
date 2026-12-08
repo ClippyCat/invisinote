@@ -37,14 +37,24 @@ Invisinote 是一個 NVDA 附加元件，讓您不必離開目前正在使用的
 * NVDA+ALT+.：下一個字元
 * NVDA+ALT+H：行首
 * NVDA+ALT+'：行尾
-* NVDA+ALT+Space：開啟或關閉 Markdown 導覽（見下方）
+
+### 複製
+
+* NVDA+ALT+A：複製整則筆記
+* NVDA+ALT+;：複製目前這一行
+* NVDA+ALT+F9：在目前位置設定選取起點
+* NVDA+ALT+F10：設定選取終點；連按兩次即複製選取內容
+* NVDA+ALT+BACKSPACE：清除選取標記
+
+### 編碼
+
+* NVDA+ALT+E：切換至下一個筆記編碼
+* NVDA+ALT+SHIFT+E：切換至上一個筆記編碼
+* NVDA+ALT+B：切換語音與點字輸出或僅點字輸出
 
 ### Markdown 導覽
 
-NVDA+ALT+Space 會開啟 Markdown 導覽。開啟期間，無論您在哪個程式中，
-都可以用單一按鍵在目前筆記的 Markdown 元素之間跳躍。各指令及其辨識方式與
-Markdown Navigator 附加元件完全相同。字母或數字加按 Shift 則改為往回跳。
-
+* NVDA+ALT+Space：開啟或關閉 Markdown 導覽
 * H：下一個標題
 * 1 到 6：下一個該層級的標題
 * I：下一個清單項目
@@ -62,12 +72,9 @@ Markdown Navigator 附加元件完全相同。字母或數字加按 Shift 則改
 * F：下一個註腳
 * M：下一個數學式
 * 逗號：移至目前清單、表格或引用區塊之後的那一行；Shift+逗號：移至其第一行
-* 在連結上按空白鍵或 Enter：開啟連結。指向標題錨點（`#名稱`）的連結會跳至該標題；
-  網址（`http` 或 `https`）會以瀏覽器開啟。為了安全起見，指向檔案、程式或其他項目的連結
-  一律不會開啟，這點與 Markdown Navigator 不同。不在連結上時，空白鍵與 Enter 照常運作。
-* NVDA+K：報讀目前位置的連結指向何處。不在連結上時，會執行 NVDA 本身的指令。
+* 在網址上按空白鍵或 Enter 會以瀏覽器開啟。指向標題錨點（`#名稱`）的連結會跳至該標題。
 
-在 Markdown 表格中：
+#### Markdown 表格
 
 * Ctrl+Alt+左或右方向鍵：同一列的上一個或下一個儲存格
 * Ctrl+Alt+上或下方向鍵：上方或下方的儲存格
@@ -78,43 +85,9 @@ Markdown Navigator 附加元件完全相同。字母或數字加按 Shift 則改
 * NVDA+Ctrl+Alt+右方向鍵：從目前儲存格朗讀至該列結尾
 * NVDA+Ctrl+Alt+下方向鍵：從目前儲存格朗讀至該欄結尾
 
-導覽模式開啟時，若不在 Markdown 表格中，這些按鍵會說「不在表格中」。
-
-標題、清單、表格等整行元素會原封不動地讀出該行，例如 `## Setup steps`。
-連結、粗體等行內元素只會讀出元素本身。到達筆記結尾時會聽到例如「沒有下一個標題」，
-位置則保持不變。跳躍會從目前位置之後開始搜尋，因此若要到達筆記第一行的元素，
-請先移過它，再按 Shift 加該按鍵。
-
-導覽模式開啟期間，只要 NVDA 的「在文件中限製所有非命令手勢」設定（瀏覽模式設定）為開啟，
-其他任何輸入的字元都會以嗶聲阻擋，不會傳到您所在的程式，
-包括其他附加元件或網頁瀏覽模式所使用的按鍵。Escape 與所有 NVDA+ALT 指令則一律照常運作。
-
-移至其他筆記時，Markdown 導覽會保持開啟。再按一次 NVDA+ALT+Space、
-移至其他資料夾或重新載入筆記（NVDA+ALT+N）時會關閉；若勾選下方的設定，
-焦點移至其他視窗或控制項時也會關閉。若 NVDA 的「以音效表示焦點模式與瀏覽模式」
-設定為開啟，開啟時會聽到 NVDA 的瀏覽模式音效，關閉時會聽到焦點模式音效；
-否則 NVDA 會說「Markdown 導覽開啟」或「Markdown 導覽關閉」。
-
 Markdown 導覽以 Cary-rowen 的
 [Markdown Navigator](https://github.com/cary-rowen/markdownNavigator) 附加元件為基礎，
 依 GNU GPL 授權。
-
-### 複製
-
-* NVDA+ALT+A：複製整則筆記
-* NVDA+ALT+;：複製目前這一行
-* NVDA+ALT+F9：在目前位置設定選取起點
-* NVDA+ALT+F10：設定選取終點；連按兩次即複製選取內容
-* NVDA+ALT+BACKSPACE：清除選取標記
-
-### 編碼
-
-* NVDA+ALT+E：切換至下一個筆記編碼
-* NVDA+ALT+SHIFT+E：切換至上一個筆記編碼
-* NVDA+ALT+B：切換語音與點字輸出或僅點字輸出
-
-移至其他筆記會重設行、字詞與字元位置；在行之間移動會重設字詞與字元位置；
-任何非選取的移動指令都會清除選取標記。
 
 ## 設定
 

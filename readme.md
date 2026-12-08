@@ -42,15 +42,24 @@ files you have added or changed since.
 * NVDA+ALT+.: next character
 * NVDA+ALT+H: start of line
 * NVDA+ALT+': end of line
-* NVDA+ALT+Space: turn Markdown navigation on or off (see below)
+
+### Copying
+
+* NVDA+ALT+A: copy the whole note
+* NVDA+ALT+;: copy the current line
+* NVDA+ALT+F9: set the selection start at the current position
+* NVDA+ALT+F10: set the selection end; press twice to copy the selection
+* NVDA+ALT+BACKSPACE: clear the selection markers
+
+### Encoding
+
+* NVDA+ALT+E: switch to the next note encoding
+* NVDA+ALT+SHIFT+E: switch to the previous note encoding
+* NVDA+ALT+B: switch between speech and braille output and braille-only output
 
 ### Markdown navigation
 
-NVDA+ALT+Space turns Markdown navigation on. While it is on, single keys jump
-through the current note's Markdown, wherever you are working. The commands and
-what they recognise work exactly like the Markdown Navigator add-on. Add Shift to a
-letter or number to go back instead of forward.
-
+* NVDA+ALT+Space: turn Markdown navigation on or off
 * H: next heading
 * 1 to 6: next heading at that level
 * I: next list item
@@ -67,16 +76,10 @@ letter or number to go back instead of forward.
 * D: next strikethrough text
 * F: next footnote
 * M: next math expression
-* Comma: the line after the current list, table or block quote; Shift+comma: its
-  first line
-* Space or Enter on a link: follow it. A link to a heading anchor (`#name`) jumps to
-  that heading; a web address (`http` or `https`) opens in your browser. For safety,
-  links to files, programs or anything else are never opened, unlike Markdown
-  Navigator. Elsewhere, Space and Enter work normally.
-* NVDA+K: report where the link at your position points. Off a link, NVDA's own
-  command runs.
+* Comma: the line after the current list, table or block quote; Shift+comma: its first line
+* Space or Enter on a web address opens in browser. Link to heading anchor (`#name`) jumps to that heading.
 
-Inside a Markdown table:
+#### Markdown table
 
 * Ctrl+Alt+Left or Right Arrow: previous or next cell in the row
 * Ctrl+Alt+Up or Down Arrow: cell above or below
@@ -87,50 +90,9 @@ Inside a Markdown table:
 * NVDA+Ctrl+Alt+Right Arrow: read from the current cell to the end of the row
 * NVDA+Ctrl+Alt+Down Arrow: read from the current cell to the end of the column
 
-Outside a Markdown table these keys say "Not inside a table" while the mode is on.
-
-For headings, lists, tables and the other whole-line elements you hear the line
-exactly as it is written, for example `## Setup steps`. For links, bold text and
-the other inline elements you hear only the element itself. At the end of the note
-you hear, for example, "no next heading", and your position stays where it was.
-Jumps start after your current position, so to reach an element on the first line
-of a note, move past it and press Shift with its key.
-
-While the mode is on, any other typed character is blocked with a beep instead of
-reaching the app you are in, as long as NVDA's "Trap all non-command gestures from
-reaching the document" setting (Browse Mode settings) is on. That includes keys
-other add-ons or browse mode use on web pages. Escape and all NVDA+ALT commands
-always keep working.
-
-Markdown navigation stays on when you move to another note. It turns off when you
-press NVDA+ALT+Space again, move to another folder, or load the notes again
-(NVDA+ALT+N), and, if the setting below is checked, when focus moves to another
-window or control. If NVDA's "Audio indication of focus and browse modes" setting
-is on, you hear NVDA's browse mode sound when it turns on and its focus mode sound
-when it turns off; otherwise NVDA says "Markdown navigation on" or "Markdown
-navigation off".
-
 Markdown navigation is based on the
 [Markdown Navigator](https://github.com/cary-rowen/markdownNavigator) add-on by
 Cary-rowen, licensed under the GNU GPL.
-
-### Copying
-
-* NVDA+ALT+A: copy the whole note
-* NVDA+ALT+;: copy the current line
-* NVDA+ALT+F9: set the selection start at the current position
-* NVDA+ALT+F10: set the selection end; press twice to copy the selection
-* NVDA+ALT+BACKSPACE: clear the selection markers
-
-### Encoding
-
-* NVDA+ALT+E: switch to the next note encoding
-* NVDA+ALT+SHIFT+E: switch to the previous note encoding
-* NVDA+ALT+B: switch between speech and braille output and braille-only output
-
-Moving to another note resets the line, word and character position. Moving
-between lines resets the word and character position. Any movement that is not a
-selection command clears the selection markers.
 
 ## Settings
 
